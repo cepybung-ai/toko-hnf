@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light" data-accent="indigo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#6366f1">
+    <title>TOKO HNF — Kasir, Stok & Dashboard</title>
+
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%AA%3C/text%3E%3C/svg%3E">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <!-- Tailwind CSS (utility layout) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Design system Toko HNF -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <script>
+        // Terapkan tema sebelum render untuk mencegah flicker
+        (function () {
+            try {
+                var t = localStorage.getItem('toko_hnf_theme') || 'light';
+                var a = localStorage.getItem('toko_hnf_accent') || 'indigo';
+                document.documentElement.setAttribute('data-theme', t);
+                document.documentElement.setAttribute('data-accent', a);
+            } catch (e) { /* abaikan */ }
+        })();
+    </script>
+</head>
+
+<body x-data="tokoApp()" x-init="init()" x-cloak>
+
+    <!-- ============================================================
+         HALAMAN LOGIN
+         ============================================================ -->
+    <template x-if="!isLoggedIn">
+        <div class="login-wrap">
+            <div class="login-orb o1"></div>
+            <div class="login-orb o2"></div>
+
+            <div class="login-card">
+                <div class="login-hero">
+                    <div>
+                        <span class="hero-badge"><i class="fas fa-bolt"></i> Sistem Toko Modern</span>
+                        <h1 class="hero-title">Kelola toko<br><span>lebih cerdas.</span></h1>
+                        <p class="hero-sub">Kasir, stok barang, tarif fotocopy, hingga laporan keuangan — semua dalam satu dashboard yang rapi.</p>
+
+                        <div class="hero-features">
+                            <div class="hero-feature"><i class="fas fa-chart-pie"></i><span>Dashboard omzet &amp; laba real-time</span></div>
+                            <div class="hero-feature"><i class="fas fa-boxes-stacked"></i><span>Stok barang &amp; lokasi rak terorganisir</span></div>
+                            <div class="hero-feature"><i class="fas fa-print"></i><span>Kasir fotocopy, cetak &amp; cetak foto</span></div>
+                            <div class="hero-feature"><i class="fas fa-moon"></i><span>Tema terang/gelap + warna modern</span></div>
+                        </div>
+                    </div>
+                    <div class="hero-foot"><i class="fas fa-shield-halved"></i> Data tersimpan lokal &amp; aman di perangkat Anda</div>
+                </div>
+
+                <div class="login-form-panel">
+                    <div class="login-brand">
+                        <span class="brand-logo"><i class="fas fa-store"></i></span>
+                        <div>
+                            <strong x-text="storeName"></strong>
+                            <small>Kasir • Fotocopy • ATK</small>
+                        </div>
+                    </div>
+
+                    <h2 class="login-heading">Selamat datang kembali 👋</h2>
+                    <p class="login-desc">Masuk untuk mulai mengelola toko Anda.</p>
+
+                    <form @submit.prevent="login()">
+                        <div class="role-grid">
+                            <button type="button" class="role-card" :class="{ active: loginRole === 'admin' }" @click="loginRole = 'admin'">
+                                <i class="fas fa-user-shield"></i>
+                                <strong>Admin</strong>
+                                <small>Pemilik toko</small>
+                            </button>
+                            <button type="button" class="role-card" :class="{ active: loginRole === 'kasir' }" @click="loginRole = 'kasir'">
+                                <i class="fas fa-user-tie"></i>
+                                <strong>Kasir</strong>
+                                <small>Operator</small>
+                            </button>
+                        </div>
+
+                        <div class="field mb-4">
+                            <label class="label">PIN / Password</label>
+                            <input type="password" class="input input-lg" x-model="loginPin" placeholder="••••" autocomplete="current-password" required>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-lg btn-block">
+                            Masuk Aplikasi <i class="fas fa-arrow-right"></i>
+                        </button>
+
+                        <div class="login-error" x-show="loginError" x-transition>
+                            <i class="fas fa-circle-exclamation"></i><span x-text="loginError"></span>
+                        </div>
+
+                        <div class="login-hint">
+                            <i class="fas fa-key"></i>
+                            <span>PIN awal: <kbd>123</kbd> &nbsp;•&nbsp; kelola akun di menu <strong>Kelola Pengguna</strong></span>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- ============================================================
+         APLIKASI UTAMA
+         ============================================================ -->
+    <template x-if="isLoggedIn">
+        <div class="app-shell">
+
+            <div class="sidebar-backdrop no-print" x-show="sidebarOpen" x-transition.opacity @click="sidebarOpen = false"></div>
+
+            <!-- SIDEBAR -->
+            <aside class="sidebar no-print" :class="{ open: sidebarOpen }">
+                <a href="#" class="brand" @click.prevent="go('dashboard')">
+                    <span class="brand-logo"><i class="fas fa-store"></i></span>
+                    <span class="brand-meta">
+                        <strong x-text="storeName"></strong>
+                        <small>Kasir • Fotocopy • ATK</small>
+                    </span>
+                </a>
+
+                <nav class="sidebar-nav">
+                    <div class="nav-label">Menu Utama</div>
+                    <template x-for="item in navItems" :key="item.id">
+                        <button type="button" class="nav-item" :class="{ active: activeTab === item.id }" @click="go(item.id)">
+                            <i :class="'fas ' + item.icon"></i>
+                            <span x-text="item.label"></span>
+                            <template x-if="item.id === 'barang' && lowStockItems.length > 0">
+                                <span class="nav-badge" x-text="lowStockItems.length"></span>
+                            </template>
+                        </button>
+                    </template>
+                </nav>
+
+                <div class="sidebar-foot">
+                    <button type="button" class="theme-row" @click="toggleTheme()" :aria-pressed="theme === 'dark'" title="Ubah tema">
+                        <span class="theme-row-icon"><i :class="theme === 'light' ? 'fas fa-moon' : 'fas fa-sun'"></i></span>
+                        <span class="theme-row-text">
+                            <strong x-text="theme === 'light' ? 'Mode Gelap' : 'Mode Terang'"></strong>
+                            <small x-text="theme === 'light' ? 'Aktifkan tampilan gelap' : 'Aktifkan tampilan terang'"></small>
+                        </span>
+                        <span class="switch-track" :class="{ on: theme === 'dark' }"><span class="switch-knob"></span></span>
+                    </button>
+
+                    <div class="sidebar-user-wrap" @click.outside="profileMenu = false" @keydown.escape.window="profileMenu = false">
+                        <button type="button" class="sidebar-user-card" @click="profileMenu = !profileMenu" title="Menu Akun">
+                            <span class="avatar" x-text="currentUserName.charAt(0).toUpperCase()"></span>
+                            <span class="flex-1 min-w-0">
+                                <span class="name truncate" style="display:block; font-weight:700; font-size:12.5px;" x-text="currentUserName"></span>
+                                <span class="role text-xs text-muted" x-text="roleName"></span>
+                            </span>
+                            <i class="fas fa-chevron-up text-xs text-muted" :class="{ 'rotate': profileMenu }"></i>
+                        </button>
+
+                        <div class="sidebar-user-menu profile-menu" x-show="profileMenu" x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" style="position: absolute; bottom: calc(100% + 8px); left: 0; right: 0;">
+                            <div class="profile-menu-head">
+                                <span class="avatar" x-text="currentUserName.charAt(0).toUpperCase()"></span>
+                                <div class="min-w-0">
+                                    <div class="name truncate" x-text="currentUserName"></div>
+                                    <div class="role" x-text="roleName + ' • Toko HNF'"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="profile-menu-item" @click="openProfileModal()">
+                                <i class="fas fa-user-pen"></i> Edit Profil
+                            </button>
+                            <button type="button" class="profile-menu-item" @click="toggleTheme()">
+                                <i :class="theme === 'light' ? 'fas fa-moon' : 'fas fa-sun'"></i>
+                                <span x-text="theme === 'light' ? 'Mode Gelap' : 'Mode Terang'"></span>
+                            </button>
+                            <button type="button" class="profile-menu-item" x-show="currentUserRole === 'admin'" @click="go('users')">
+                                <i class="fas fa-users-gear"></i> Kelola Pengguna
+                            </button>
+                            <div class="profile-menu-sep"></div>
+                            <button type="button" class="profile-menu-item danger" @click="logout()">
+                                <i class="fas fa-right-from-bracket"></i> Keluar / Ganti Akun
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- MAIN -->
+            <div class="main-area">
+
+                                <!-- TOPBAR (Minimalist Clean Toolbar) -->
+                <header class="topbar no-print">
+                    <div class="topbar-inner" style="display: flex; align-items: center; justify-content: space-between; position: relative;">
+                        <!-- Nama / Breadcrumb Halaman -->
+                        <div class="breadcrumb-title">
+                            <span class="current" x-text="activeNav.label"></span>
+                        </div>
+
+                        <!-- Dropdown Menu Navigasi (Mobile Only di Pojok Kanan) -->
+                        <div class="only-mobile" @click.outside="mobileNavOpen = false" @keydown.escape.window="mobileNavOpen = false">
+                            <button type="button" class="icon-btn" @click="mobileNavOpen = !mobileNavOpen" aria-label="Menu Navigasi">
+                                <i class="fas fa-ellipsis-vertical"></i>
+                            </button>
+
+                            <!-- Menu Popover Dropdown -->
+                            <div class="mobile-topbar-menu" x-show="mobileNavOpen" x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 -translate-y-1" x-transition:enter-end="opacity-100 translate-y-0">
+                                <div class="px-3 py-1.5 text-[11px] font-bold text-muted uppercase tracking-wider">Pilihan Menu</div>
+                                <template x-for="item in navItems" :key="item.id">
+                                    <button type="button" class="mobile-topbar-item" :class="{ active: activeTab === item.id }" @click="go(item.id); mobileNavOpen = false;">
+                                        <i :class="'fas ' + item.icon"></i>
+                                        <span x-text="item.label"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <main class="content">
+
+                    <!-- ====================================================
+                         DASHBOARD
+                         ==================================================== -->
+                    <section x-show="activeTab === 'dashboard'" x-transition.opacity.duration.250ms>
+                        <div class="page-head">
+                            <div>
+                                <h2 class="hello" x-text="greeting + ', ' + currentUserName + ' 👋'"></h2>
+                                <p class="sub" x-text="todayLabel + ' • Berikut ringkasan toko Anda hari ini.'"></p>
+                            </div>
+                            <div class="quick-actions">
+                                <button type="button" class="btn btn-primary" @click="go('pos')">
+                                    <i class="fas fa-plus"></i> Transaksi Baru
+                                </button>
+                                <button type="button" class="btn btn-ghost hidden sm:inline-flex" @click="openBarangModal()">
+                                    <i class="fas fa-box"></i> Tambah Barang
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="demo-banner" x-show="hasDemoData">
+                            <span class="flex items-center gap-2">
+                                <i class="fas fa-flask"></i>
+                                <span>Data contoh aktif agar dashboard terlihat hidup. Hapus kapan saja tanpa menyentuh data asli.</span>
+                            </span>
+                            <button type="button" class="btn btn-sm btn-ghost" @click="hapusDataDemo()">Hapus data contoh</button>
+                        </div>
+
+                        <!-- Stat cards -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 stagger mb-5">
+                            <div class="stat-card">
+                                <div class="flex items-start justify-between">
+                                    <div class="stat-icon icon-indigo"><i class="fas fa-sack-dollar"></i></div>
+                                    <span class="stat-trend" :class="stats.delta >= 0 ? 'up' : 'down'">
+                                        <i :class="stats.delta >= 0 ? 'fas fa-arrow-trend-up' : 'fas fa-arrow-trend-down'"></i>
+                                        <span x-text="Math.abs(Math.round(stats.delta)) + '%'"></span>
+                                    </span>
+                                </div>
+                                <div class="stat-label">Omzet Hari Ini</div>
+                                <div class="stat-value"><span class="rp">Rp</span> <span x-text="formatRupiah(stats.omzet)"></span></div>
+                                <div class="stat-meta">vs kemarin • Rp <span x-text="formatRupiah(stats.yesterdayOmzet)"></span></div>
+                            </div>
+
+                            <div class="stat-card">
+                                <div class="flex items-start justify-between">
+                                    <div class="stat-icon icon-emerald"><i class="fas fa-chart-line"></i></div>
+                                    <span class="badge badge-success">Hari ini</span>
+                                </div>
+                                <div class="stat-label">Laba Bersih</div>
+                                <div class="stat-value"><span class="rp">Rp</span> <span x-text="formatRupiah(stats.laba)"></span></div>
+                                <div class="stat-meta">Laba kotor Rp <span x-text="formatRupiah(stats.labaKotor)"></span> − biaya Rp <span x-text="formatRupiah(stats.pengeluaran)"></span></div>
+                            </div>
+
+                            <div class="stat-card">
+                                <div class="flex items-start justify-between">
+                                    <div class="stat-icon icon-sky"><i class="fas fa-receipt"></i></div>
+                                    <span class="badge badge-info">POS</span>
+                                </div>
+                                <div class="stat-label">Transaksi Hari Ini</div>
+                                <div class="stat-value"><span x-text="stats.trxCount"></span> <span class="text-sm font-bold text-muted">transaksi</span></div>
+                                <div class="stat-meta">Rata-rata Rp <span x-text="formatRupiah(stats.avg)"></span> per transaksi</div>
+                            </div>
+
+                            <div class="stat-card">
+                                <div class="flex items-start justify-between">
+                                    <div class="stat-icon icon-amber"><i class="fas fa-triangle-exclamation"></i></div>
+                                    <span class="stat-trend" :class="lowStockItems.length ? 'down' : 'up'">
+                                        <i class="fas fa-circle" style="font-size:6px"></i>
+                                        <span x-text="lowStockItems.length ? 'Perlu restock' : 'Aman'"></span>
+                                    </span>
+                                </div>
+                                <div class="stat-label">Stok Menipis</div>
+                                <div class="stat-value"><span x-text="lowStockItems.length"></span> <span class="text-sm font-bold text-muted">produk</span></div>
+                                <div class="stat-meta">Dari <span x-text="barangList.length"></span> produk • nilai stok Rp <span x-text="formatCompact(totalNilaiStok)"></span></div>
+                            </div>
+                        </div>
+
+                        <!-- Charts -->
+                        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
+                            <div class="card card-pad xl:col-span-2">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-chart-area"></i> Tren Omzet</h3>
+                                        <p class="card-sub">Performa 7 hari terakhir</p>
+                                    </div>
+                                    <span class="badge badge-primary">Total Rp <span x-text="formatRupiah(weeklyTotal)"></span></span>
+                                </div>
+                                <div class="chart-box">
+                                    <canvas id="omzetChart"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="card card-pad">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-chart-pie"></i> Kontribusi Penjualan</h3>
+                                        <p class="card-sub">Seluruh transaksi</p>
+                                    </div>
+                                </div>
+                                <div class="chart-box sm">
+                                    <canvas id="kategoriChart"></canvas>
+                                </div>
+                                <ul class="legend-list">
+                                    <template x-for="k in kategoriBreakdown" :key="k.label">
+                                        <li>
+                                            <span class="dot" :style="'background:' + k.color"></span>
+                                            <span class="flex-1" x-text="k.label"></span>
+                                            <span class="font-bold">Rp <span x-text="formatCompact(k.value)"></span></span>
+                                            <span class="pct" x-text="k.pct + '%'"></span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Bottom -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                            <div class="card card-pad">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-triangle-exclamation"></i> Stok Menipis</h3>
+                                        <p class="card-sub">Segera lakukan pengadaan ulang</p>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-ghost" @click="go('barang')">Lihat semua</button>
+                                </div>
+
+                                <div>
+                                    <template x-for="b in lowStockItems.slice(0, 4)" :key="b.id">
+                                        <div class="list-row">
+                                            <div class="item-icon warning"><i class="fas fa-box"></i></div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="font-bold text-sm truncate" x-text="b.nama"></div>
+                                                <div class="text-xs text-muted" x-text="b.rak + ' • minimum ' + b.minStok + ' pcs'"></div>
+                                            </div>
+                                            <span class="badge" :class="b.stok <= 0 ? 'badge-danger' : 'badge-warning'" x-text="b.stok + ' pcs'"></span>
+                                        </div>
+                                    </template>
+                                    <div class="empty" x-show="lowStockItems.length === 0">
+                                        <i class="fas fa-circle-check"></i>
+                                        Semua stok dalam kondisi aman ✨
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card card-pad">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-clock-rotate-left"></i> Transaksi Terbaru</h3>
+                                        <p class="card-sub">Aktivitas penjualan terakhir</p>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-ghost" @click="go('laporan')" x-show="currentUserRole === 'admin'">Lihat laporan</button>
+                                </div>
+
+                                <div>
+                                    <template x-for="t in recentTrx" :key="t.id">
+                                        <div class="list-row">
+                                            <div class="item-icon success"><i class="fas fa-receipt"></i></div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="font-bold text-sm">Rp <span x-text="formatRupiah(t.total)"></span></div>
+                                                <div class="text-xs text-muted truncate" x-text="t.waktu + ' • ' + t.kasir"></div>
+                                            </div>
+                                            <span class="badge badge-neutral" x-text="(t.items || []).length + ' item'"></span>
+                                        </div>
+                                    </template>
+                                    <div class="empty" x-show="recentTrx.length === 0">
+                                        <i class="fas fa-receipt"></i>
+                                        Belum ada transaksi. Mulai dari menu Kasir.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ====================================================
+                         KASIR / POS
+                         ==================================================== -->
+                    <section x-show="activeTab === 'pos'" x-transition.opacity.duration.250ms>
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Kasir &amp; Layanan</h2>
+                                <p class="section-sub">Pilih layanan atau barang, lalu selesaikan pembayaran.</p>
+                            </div>
+                            <span class="badge badge-primary"><i class="fas fa-cash-register"></i> <span x-text="cartCount"></span> item di keranjang</span>
+                        </div>
+
+                        <div class="pos-container with-cart-sticky">
+
+                            <!-- Kiri -->
+                            <div class="xl:col-span-2 space-y-5">
+
+                                <div class="card card-pad animate-in">
+                                    <div class="card-head">
+                                        <div>
+                                            <h3 class="card-title"><i class="fas fa-bolt"></i> Layanan Cepat</h3>
+                                            <p class="card-sub">Fotocopy, cetak dokumen &amp; foto</p>
+                                        </div>
+                                    </div>
+                                    <div class="service-grid">
+                                        <button type="button" class="service-btn" @click="openJasaModal('fc1')">
+                                            <span class="s-icon"><i class="fas fa-copy"></i></span>
+                                            <strong>Fotocopy 1 Muka</strong>
+                                            <small>Rp <span x-text="formatRupiah(tarifs.fc1)"></span> / lembar</small>
+                                        </button>
+                                        <button type="button" class="service-btn" @click="openJasaModal('fc2')">
+                                            <span class="s-icon"><i class="fas fa-clone"></i></span>
+                                            <strong>Fotocopy 2 Muka</strong>
+                                            <small>Rp <span x-text="formatRupiah(tarifs.fc2)"></span> / lembar</small>
+                                        </button>
+                                        <button type="button" class="service-btn" @click="openJasaModal('bw')">
+                                            <span class="s-icon"><i class="fas fa-print"></i></span>
+                                            <strong>Cetak B/W</strong>
+                                            <small>Rp <span x-text="formatRupiah(tarifs.bw)"></span> / lembar</small>
+                                        </button>
+                                        <button type="button" class="service-btn" @click="openJasaModal('warna')">
+                                            <span class="s-icon"><i class="fas fa-palette"></i></span>
+                                            <strong>Cetak Warna</strong>
+                                            <small>Rp <span x-text="formatRupiah(tarifs.warna)"></span> / lembar</small>
+                                        </button>
+                                        <button type="button" class="service-btn" @click="openFotoModal()">
+                                            <span class="s-icon"><i class="fas fa-camera-retro"></i></span>
+                                            <strong>Cetak Foto</strong>
+                                            <small>Mulai Rp <span x-text="formatRupiah(fotoTarifList['2x3'])"></span></small>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="card card-pad animate-in">
+                                    <div class="card-head" style="flex-wrap:wrap">
+                                        <div class="w-full sm:w-auto">
+                                            <h3 class="card-title"><i class="fas fa-box-open"></i> Pilih Barang ATK</h3>
+                                            <p class="card-sub"><span x-text="filteredBarang.length"></span> barang tersedia</p>
+                                        </div>
+                                        <input type="text" class="input w-full sm:w-[220px]" style="max-width:100%" x-model="searchQuery" placeholder="Cari nama / kode / rak...">
+                                    </div>
+
+                                    <div style="max-height:430px;overflow-y:auto;padding-right:3px">
+                                        <template x-for="b in filteredBarang" :key="b.id">
+                                            <div class="product-row">
+                                                <div class="item-icon primary"><i class="fas fa-box"></i></div>
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                        <span class="font-bold text-sm truncate" x-text="b.nama"></span>
+                                                        <span class="badge badge-neutral" x-text="b.rak"></span>
+                                                    </div>
+                                                    <div class="text-xs text-muted mt-1">
+                                                        Rp <span x-text="formatRupiah(b.hargaJualPcs)"></span> /pcs
+                                                        <span x-show="b.hargaJualPack > 0"> • Rp <span x-text="formatRupiah(b.hargaJualPack)"></span> /pack</span>
+                                                    </div>
+                                                </div>
+                                                <div class="text-right flex-none">
+                                                    <div class="stock-pill" :class="{ low: b.stok <= b.minStok }" x-text="b.stok + ' pcs'"></div>
+                                                    <div class="flex gap-1 mt-1 justify-end">
+                                                        <button type="button" class="btn btn-sm btn-soft" @click="addToCart(b, 'pcs')" :disabled="b.stok <= 0">+ Pcs</button>
+                                                        <button type="button" class="btn btn-sm btn-soft" x-show="b.hargaJualPack > 0" @click="addToCart(b, 'pack')" :disabled="b.stok < b.isiPack">+ Pack</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <div class="empty" x-show="filteredBarang.length === 0">
+                                            <i class="fas fa-magnifying-glass"></i>
+                                            Barang tidak ditemukan.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Kanan: Keranjang -->
+                            <div class="card card-pad cart-card">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-basket-shopping"></i> Keranjang</h3>
+                                        <p class="card-sub"><span x-text="cartCount"></span> item dipilih</p>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-ghost" x-show="cart.length > 0" @click="cart = []">Kosongkan</button>
+                                </div>
+
+                                <div class="cart-list">
+                                    <template x-for="(c, index) in cart" :key="c.lineId">
+                                        <div class="cart-line">
+                                            <div class="flex-1 min-w-0">
+                                                <div class="font-bold text-sm truncate" x-text="c.nama"></div>
+                                                <div class="text-xs text-muted">Rp <span x-text="formatRupiah(c.harga)"></span> / <span x-text="c.satuan"></span></div>
+                                            </div>
+                                            <div class="qty-ctrl flex-none">
+                                                <button type="button" @click="ubahQty(index, -1)">−</button>
+                                                <span x-text="c.qty"></span>
+                                                <button type="button" @click="ubahQty(index, 1)">+</button>
+                                            </div>
+                                            <div class="text-right flex-none">
+                                                <div class="text-sm font-extrabold">Rp <span x-text="formatRupiah(c.qty * c.harga)"></span></div>
+                                                <button type="button" class="remove-btn" @click="removeFromCart(index)"><i class="fas fa-trash-can"></i></button>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    <div class="empty" x-show="cart.length === 0">
+                                        <i class="fas fa-basket-shopping"></i>
+                                        Keranjang masih kosong.<br>Tambahkan layanan atau barang.
+                                    </div>
+                                </div>
+
+                                <div class="cart-total">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-muted font-semibold">Total tagihan</span>
+                                        <span class="text-2xl font-extrabold">Rp <span x-text="formatRupiah(cartTotal)"></span></span>
+                                    </div>
+
+                                    <div class="field mt-3">
+                                        <label class="label">Uang diterima (Rp)</label>
+                                        <input type="text" class="input input-lg" inputmode="numeric" autocomplete="off"
+                                               :value="bayar ? formatRupiah(bayar) : ''"
+                                               placeholder="0"
+                                               @focus="$event.target.select()"
+                                               @input="formatRupiahInput($event, null, 'bayar')">
+                                    </div>
+
+                                    <div class="flex flex-wrap gap-1.5 mt-2">
+                                        <button type="button" class="chip" @click="bayar = cartTotal">Uang pas</button>
+                                        <button type="button" class="chip" @click="bayar = 20000">20 rb</button>
+                                        <button type="button" class="chip" @click="bayar = 50000">50 rb</button>
+                                        <button type="button" class="chip" @click="bayar = 100000">100 rb</button>
+                                    </div>
+
+                                    <div class="flex justify-between items-center mt-3 text-sm">
+                                        <span class="text-muted">Kembalian</span>
+                                        <span class="font-extrabold" :class="kembalian < 0 ? 'text-danger' : 'text-success'">
+                                            Rp <span x-text="formatRupiah(Math.max(kembalian, 0))"></span>
+                                        </span>
+                                    </div>
+
+                                    <button type="button" class="btn btn-primary btn-lg btn-block mt-3"
+                                            :disabled="cart.length === 0 || bayar < cartTotal"
+                                            @click="prosesTransaksi()">
+                                        <i class="fas fa-circle-check"></i> Bayar &amp; Selesaikan
+                                    </button>
+                                    <p class="text-xs text-muted text-center mt-2" x-show="cart.length > 0 && bayar < cartTotal">
+                                        Uang diterima belum mencukupi
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ====================================================
+                         STOK BARANG
+                         ==================================================== -->
+                    <section x-show="activeTab === 'barang'" x-transition.opacity.duration.250ms>
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Manajemen Stok Barang</h2>
+                                <p class="section-sub">Kelola stok, lokasi rak, modal, dan harga jual.</p>
+                            </div>
+                            <button type="button" class="btn btn-primary" @click="openBarangModal()">
+                                <i class="fas fa-plus"></i> Tambah Barang
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 stagger mb-5">
+                            <div class="stat-card">
+                                <div class="stat-icon icon-indigo"><i class="fas fa-boxes-stacked"></i></div>
+                                <div class="stat-label">Total Produk</div>
+                                <div class="stat-value"><span x-text="barangList.length"></span> <span class="text-sm font-bold text-muted">item</span></div>
+                                <div class="stat-meta"><span x-text="totalUnitStok"></span> unit stok tersedia</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-amber"><i class="fas fa-triangle-exclamation"></i></div>
+                                <div class="stat-label">Stok Menipis</div>
+                                <div class="stat-value"><span x-text="lowStockItems.length"></span> <span class="text-sm font-bold text-muted">produk</span></div>
+                                <div class="stat-meta">Segera lakukan restock</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-emerald"><i class="fas fa-coins"></i></div>
+                                <div class="stat-label">Nilai Stok (Modal)</div>
+                                <div class="stat-value"><span class="rp">Rp</span> <span x-text="formatRupiah(totalNilaiStok)"></span></div>
+                                <div class="stat-meta">Estimasi modal barang tersimpan</div>
+                            </div>
+                        </div>
+
+                        <div class="card card-pad">
+                            <div class="card-head" style="flex-wrap:wrap">
+                                <div>
+                                    <h3 class="card-title"><i class="fas fa-list"></i> Daftar Barang</h3>
+                                    <p class="card-sub"><span x-text="filteredBarangStok.length"></span> barang ditampilkan</p>
+                                </div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                        <input type="text" class="input" style="width:200px;max-width:100%" x-model="barangQuery" placeholder="Cari barang / rak...">
+                                    <select class="select" style="width:auto" x-model="stockFilter">
+                                        <option value="all">Semua stok</option>
+                                        <option value="low">Stok menipis</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Desktop table -->
+                            <div class="table-wrap hidden md:block">
+                                <table class="data">
+                                    <thead>
+                                        <tr>
+                                            <th>Barang</th>
+                                            <th>Rak</th>
+                                            <th>Stok</th>
+                                            <th>Modal</th>
+                                            <th>Harga Jual</th>
+                                            <th style="text-align:right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="b in filteredBarangStok" :key="b.id">
+                                            <tr>
+                                                <td>
+                                                    <div class="font-bold text-sm text-main" x-text="b.nama"></div>
+                                                    <div class="text-xs text-muted" style="font-family:monospace" x-text="b.kode"></div>
+                                                </td>
+                                                <td><span class="badge badge-neutral" x-text="b.rak"></span></td>
+                                                <td>
+                                                    <span class="badge" :class="b.stok <= b.minStok ? 'badge-danger' : 'badge-success'" x-text="b.stok + ' pcs'"></span>
+                                                </td>
+                                                <td>Rp <span x-text="formatRupiah(b.hargaBeliPcs)"></span></td>
+                                                <td>
+                                                    <div class="font-bold text-main text-sm">Rp <span x-text="formatRupiah(b.hargaJualPcs)"></span></div>
+                                                    <div class="text-xs text-muted" x-show="b.hargaJualPack > 0">Pack: Rp <span x-text="formatRupiah(b.hargaJualPack)"></span></div>
+                                                </td>
+                                                <td style="text-align:right">
+                                                    <button type="button" class="icon-btn sm" @click="editBarang(b)" title="Edit"><i class="fas fa-pen"></i></button>
+                                                    <button type="button" class="icon-btn sm danger" @click="hapusBarang(b.id)" title="Hapus"><i class="fas fa-trash"></i></button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Mobile cards -->
+                            <div class="md:hidden space-y-3">
+                                <template x-for="b in filteredBarangStok" :key="b.id">
+                                    <div class="card card-pad" style="padding:14px">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div class="font-bold text-sm" x-text="b.nama"></div>
+                                                <div class="text-xs text-muted" x-text="b.kode + ' • ' + b.rak"></div>
+                                            </div>
+                                            <span class="badge" :class="b.stok <= b.minStok ? 'badge-danger' : 'badge-success'" x-text="b.stok + ' pcs'"></span>
+                                        </div>
+                                        <div class="flex items-end justify-between mt-3">
+                                            <div class="text-xs text-muted">
+                                                Modal Rp <span x-text="formatRupiah(b.hargaBeliPcs)"></span><br>
+                                                Jual Rp <span class="font-bold text-main" x-text="formatRupiah(b.hargaJualPcs)"></span>
+                                            </div>
+                                            <div class="flex gap-1">
+                                                <button type="button" class="icon-btn sm" @click="editBarang(b)"><i class="fas fa-pen"></i></button>
+                                                <button type="button" class="icon-btn sm danger" @click="hapusBarang(b.id)"><i class="fas fa-trash"></i></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div class="empty" x-show="filteredBarangStok.length === 0">
+                                <i class="fas fa-box-open"></i>
+                                Tidak ada barang yang cocok dengan pencarian.
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ====================================================
+                         TARIF JASA
+                         ==================================================== -->
+                    <section x-show="activeTab === 'jasa'" x-transition.opacity.duration.250ms>
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Tarif Jasa</h2>
+                                <p class="section-sub">Atur harga fotocopy, cetak dokumen, dan cetak foto.</p>
+                            </div>
+                            <span class="badge badge-primary"><i class="fas fa-print"></i> Berlaku untuk transaksi baru</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                            <div class="lg:col-span-2 card card-pad animate-in">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-copy"></i> Dokumen &amp; Fotocopy</h3>
+                                        <p class="card-sub">Harga per lembar</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div class="field">
+                                        <label class="label">Fotocopy 1 Muka</label>
+                                        <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                               :value="tarifs.fc1 ? formatRupiah(tarifs.fc1) : ''"
+                                               @focus="$event.target.select()" @input="formatRupiahInput($event, tarifs, 'fc1')">
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Fotocopy 2 Muka</label>
+                                        <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                               :value="tarifs.fc2 ? formatRupiah(tarifs.fc2) : ''"
+                                               @focus="$event.target.select()" @input="formatRupiahInput($event, tarifs, 'fc2')">
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Cetak Dokumen B/W</label>
+                                        <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                               :value="tarifs.bw ? formatRupiah(tarifs.bw) : ''"
+                                               @focus="$event.target.select()" @input="formatRupiahInput($event, tarifs, 'bw')">
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Cetak Dokumen Warna</label>
+                                        <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                               :value="tarifs.warna ? formatRupiah(tarifs.warna) : ''"
+                                               @focus="$event.target.select()" @input="formatRupiahInput($event, tarifs, 'warna')">
+                                    </div>
+                                </div>
+
+                                <div class="card-head" style="margin-top:26px">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-camera-retro"></i> Cetak Foto</h3>
+                                        <p class="card-sub">Harga per lembar</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                    <div class="field"><label class="label">2×3</label><input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0" :value="fotoTarifList['2x3'] ? formatRupiah(fotoTarifList['2x3']) : ''" @focus="$event.target.select()" @input="formatRupiahInput($event, fotoTarifList, '2x3')"></div>
+                                    <div class="field"><label class="label">3×4</label><input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0" :value="fotoTarifList['3x4'] ? formatRupiah(fotoTarifList['3x4']) : ''" @focus="$event.target.select()" @input="formatRupiahInput($event, fotoTarifList, '3x4')"></div>
+                                    <div class="field"><label class="label">4×6</label><input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0" :value="fotoTarifList['4x6'] ? formatRupiah(fotoTarifList['4x6']) : ''" @focus="$event.target.select()" @input="formatRupiahInput($event, fotoTarifList, '4x6')"></div>
+                                    <div class="field"><label class="label">2R</label><input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0" :value="fotoTarifList['2r'] ? formatRupiah(fotoTarifList['2r']) : ''" @focus="$event.target.select()" @input="formatRupiahInput($event, fotoTarifList, '2r')"></div>
+                                    <div class="field"><label class="label">3R</label><input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0" :value="fotoTarifList['3r'] ? formatRupiah(fotoTarifList['3r']) : ''" @focus="$event.target.select()" @input="formatRupiahInput($event, fotoTarifList, '3r')"></div>
+                                    <div class="field"><label class="label">4R</label><input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0" :value="fotoTarifList['4r'] ? formatRupiah(fotoTarifList['4r']) : ''" @focus="$event.target.select()" @input="formatRupiahInput($event, fotoTarifList, '4r')"></div>
+                                    <div class="field"><label class="label">5R</label><input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0" :value="fotoTarifList['5r'] ? formatRupiah(fotoTarifList['5r']) : ''" @focus="$event.target.select()" @input="formatRupiahInput($event, fotoTarifList, '5r')"></div>
+                                    <div class="field"><label class="label">10R</label><input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0" :value="fotoTarifList['10r'] ? formatRupiah(fotoTarifList['10r']) : ''" @focus="$event.target.select()" @input="formatRupiahInput($event, fotoTarifList, '10r')"></div>
+                                </div>
+
+                                <button type="button" class="btn btn-primary mt-5" @click="saveTarif()">
+                                    <i class="fas fa-floppy-disk"></i> Simpan Tarif
+                                </button>
+                            </div>
+
+                            <div class="card card-pad animate-in" style="align-self:start">
+                                <h3 class="card-title"><i class="fas fa-circle-info"></i> Ringkasan Tarif</h3>
+                                <p class="card-sub mb-4">Pratinjau harga yang aktif saat ini.</p>
+
+                                <div class="list-row">
+                                    <div class="item-icon primary"><i class="fas fa-copy"></i></div>
+                                    <div class="flex-1"><div class="text-sm font-semibold">Fotocopy 1 Muka</div><div class="text-xs text-muted">per lembar</div></div>
+                                    <span class="font-bold text-sm">Rp <span x-text="formatRupiah(tarifs.fc1)"></span></span>
+                                </div>
+                                <div class="list-row">
+                                    <div class="item-icon primary"><i class="fas fa-clone"></i></div>
+                                    <div class="flex-1"><div class="text-sm font-semibold">Fotocopy 2 Muka</div><div class="text-xs text-muted">per lembar</div></div>
+                                    <span class="font-bold text-sm">Rp <span x-text="formatRupiah(tarifs.fc2)"></span></span>
+                                </div>
+                                <div class="list-row">
+                                    <div class="item-icon primary"><i class="fas fa-print"></i></div>
+                                    <div class="flex-1"><div class="text-sm font-semibold">Cetak B/W</div><div class="text-xs text-muted">per lembar</div></div>
+                                    <span class="font-bold text-sm">Rp <span x-text="formatRupiah(tarifs.bw)"></span></span>
+                                </div>
+                                <div class="list-row">
+                                    <div class="item-icon primary"><i class="fas fa-palette"></i></div>
+                                    <div class="flex-1"><div class="text-sm font-semibold">Cetak Warna</div><div class="text-xs text-muted">per lembar</div></div>
+                                    <span class="font-bold text-sm">Rp <span x-text="formatRupiah(tarifs.warna)"></span></span>
+                                </div>
+                                <div class="list-row">
+                                    <div class="item-icon primary"><i class="fas fa-camera"></i></div>
+                                    <div class="flex-1"><div class="text-sm font-semibold">Cetak Foto 4R</div><div class="text-xs text-muted">per lembar</div></div>
+                                    <span class="font-bold text-sm">Rp <span x-text="formatRupiah(fotoTarifList['4r'])"></span></span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ====================================================
+                         PENGELUARAN
+                         ==================================================== -->
+                    <section x-show="activeTab === 'pengeluaran'" x-transition.opacity.duration.250ms>
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Pengeluaran Toko</h2>
+                                <p class="section-sub">Catat biaya operasional agar laba bersih tetap akurat.</p>
+                            </div>
+                            <span class="badge badge-danger"><i class="fas fa-wallet"></i> Total Rp <span x-text="formatRupiah(totalPengeluaran)"></span></span>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                            <div class="card card-pad animate-in" style="align-self:start">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-plus-circle"></i> Catat Pengeluaran</h3>
+                                        <p class="card-sub">Isi keperluan dan nominal biaya</p>
+                                    </div>
+                                </div>
+                                <div class="space-y-3">
+                                    <div class="field">
+                                        <label class="label">Keterangan</label>
+                                        <input type="text" class="input" x-model="expForm.ket" placeholder="Contoh: Beli tinta printer">
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Kategori</label>
+                                        <select class="select" x-model="expForm.kategori">
+                                            <option value="Operasional">Operasional</option>
+                                            <option value="Belanja Stok">Belanja Stok</option>
+                                            <option value="Gaji">Gaji</option>
+                                            <option value="Listrik &amp; Air">Listrik &amp; Air</option>
+                                            <option value="Lainnya">Lainnya</option>
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Nominal (Rp)</label>
+                                        <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                               :value="expForm.nominal ? formatRupiah(expForm.nominal) : ''"
+                                               @focus="$event.target.select()" @input="formatRupiahInput($event, expForm, 'nominal')">
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-block" @click="tambahPengeluaran()">
+                                        <i class="fas fa-plus"></i> Tambah Pengeluaran
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-2 card card-pad animate-in">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-list"></i> Riwayat Pengeluaran</h3>
+                                        <p class="card-sub"><span x-text="pengeluaranList.length"></span> catatan tersimpan</p>
+                                    </div>
+                                </div>
+
+                                <div class="table-wrap hidden sm:block">
+                                    <table class="data">
+                                        <thead>
+                                            <tr>
+                                                <th>Tanggal</th>
+                                                <th>Keperluan</th>
+                                                <th>Kategori</th>
+                                                <th style="text-align:right">Nominal</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="e in pengeluaranList" :key="e.id">
+                                                <tr>
+                                                    <td class="text-xs" x-text="e.waktu"></td>
+                                                    <td><div class="font-semibold text-main text-sm" x-text="e.ket"></div></td>
+                                                    <td><span class="badge badge-neutral" x-text="e.kategori"></span></td>
+                                                    <td style="text-align:right" class="font-bold text-danger">Rp <span x-text="formatRupiah(e.nominal)"></span></td>
+                                                    <td style="text-align:right">
+                                                        <button type="button" class="icon-btn sm danger" @click="hapusPengeluaran(e.id)"><i class="fas fa-trash"></i></button>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="sm:hidden space-y-2">
+                                    <template x-for="e in pengeluaranList" :key="e.id">
+                                        <div class="list-row">
+                                            <div class="item-icon warning"><i class="fas fa-receipt"></i></div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="font-semibold text-sm truncate" x-text="e.ket"></div>
+                                                <div class="text-xs text-muted" x-text="e.waktu + ' • ' + e.kategori"></div>
+                                            </div>
+                                            <div class="text-right flex-none">
+                                                <div class="font-bold text-sm text-danger">Rp <span x-text="formatRupiah(e.nominal)"></span></div>
+                                                <button type="button" class="remove-btn" @click="hapusPengeluaran(e.id)"><i class="fas fa-trash-can"></i></button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="empty" x-show="pengeluaranList.length === 0">
+                                    <i class="fas fa-wallet"></i>
+                                    Belum ada pengeluaran tercatat.
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ====================================================
+                         LAPORAN & KEUANGAN
+                         ==================================================== -->
+                    <section x-show="activeTab === 'laporan'" x-transition.opacity.duration.250ms>
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Laporan &amp; Keuangan</h2>
+                                <p class="section-sub" x-text="'Omzet, laba, dan pengeluaran • ' + laporanRangeLabel"></p>
+                            </div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <div class="segmented">
+                                    <button type="button" class="seg-btn" :class="{ active: laporanPeriode === '7' }" @click="laporanPeriode = '7'">7 Hari</button>
+                                    <button type="button" class="seg-btn" :class="{ active: laporanPeriode === '30' }" @click="laporanPeriode = '30'">30 Hari</button>
+                                    <button type="button" class="seg-btn" :class="{ active: laporanPeriode === 'all' }" @click="laporanPeriode = 'all'">Semua</button>
+                                </div>
+                                <button type="button" class="btn btn-ghost btn-sm" @click="exportCSV()"><i class="fas fa-file-csv"></i> CSV</button>
+                                <button type="button" class="btn btn-primary btn-sm" @click="printLaporan()"><i class="fas fa-print"></i> Cetak</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 stagger mb-5">
+                            <div class="stat-card">
+                                <div class="stat-icon icon-indigo"><i class="fas fa-sack-dollar"></i></div>
+                                <div class="stat-label">Total Omzet</div>
+                                <div class="stat-value"><span class="rp">Rp</span> <span x-text="formatRupiah(laporanTotals.omzet)"></span></div>
+                                <div class="stat-meta"><span x-text="laporanTotals.trxCount"></span> transaksi • <span x-text="laporanRangeLabel"></span></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-emerald"><i class="fas fa-arrow-trend-up"></i></div>
+                                <div class="stat-label">Laba Kotor</div>
+                                <div class="stat-value text-success"><span class="rp">Rp</span> <span x-text="formatRupiah(laporanTotals.labaKotor)"></span></div>
+                                <div class="stat-meta">Omzet dikurangi modal barang</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-rose"><i class="fas fa-wallet"></i></div>
+                                <div class="stat-label">Pengeluaran</div>
+                                <div class="stat-value text-danger"><span class="rp">Rp</span> <span x-text="formatRupiah(laporanTotals.pengeluaran)"></span></div>
+                                <div class="stat-meta">Biaya operasional &amp; belanja</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-violet"><i class="fas fa-chart-pie"></i></div>
+                                <div class="stat-label">Laba Bersih</div>
+                                <div class="stat-value"><span class="rp">Rp</span> <span x-text="formatRupiah(laporanTotals.labaBersih)"></span></div>
+                                <div class="stat-meta">
+                                    Margin <span x-text="Math.round(laporanTotals.margin) + '%'"></span>
+                                    <span class="badge badge-success ml-1" x-show="laporanTotals.labaBersih >= 0">Sehat</span>
+                                    <span class="badge badge-danger ml-1" x-show="laporanTotals.labaBersih < 0">Defisit</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
+                            <div class="card card-pad xl:col-span-2">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-chart-column"></i> Arus Kas</h3>
+                                        <p class="card-sub">Omzet vs pengeluaran vs laba bersih</p>
+                                    </div>
+                                </div>
+                                <div class="chart-box">
+                                    <canvas id="cashflowChart"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="card card-pad">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-chart-pie"></i> Pengeluaran</h3>
+                                        <p class="card-sub">Berdasarkan kategori</p>
+                                    </div>
+                                </div>
+                                <div class="chart-box sm">
+                                    <canvas id="expenseChart"></canvas>
+                                </div>
+                                <ul class="legend-list">
+                                    <template x-for="e in expenseBreakdown" :key="e.label">
+                                        <li>
+                                            <span class="dot" :style="'background:' + e.color"></span>
+                                            <span class="flex-1" x-text="e.label"></span>
+                                            <span class="font-bold">Rp <span x-text="formatCompact(e.value)"></span></span>
+                                            <span class="pct" x-text="e.pct + '%'"></span>
+                                        </li>
+                                    </template>
+                                </ul>
+                                <div class="empty" style="padding:14px 0 0" x-show="expenseBreakdown.length === 0">
+                                    Belum ada pengeluaran pada periode ini.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card card-pad">
+                            <div class="card-head" style="flex-wrap:wrap">
+                                <div>
+                                    <h3 class="card-title"><i class="fas fa-clock-rotate-left"></i> Riwayat Transaksi</h3>
+                                    <p class="card-sub"><span x-text="laporanTrx.length"></span> transaksi pada periode ini</p>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-ghost" @click="exportCSV()"><i class="fas fa-download"></i> Unduh CSV</button>
+                            </div>
+
+                            <div class="table-wrap">
+                                <table class="data">
+                                    <thead>
+                                        <tr>
+                                            <th>Waktu</th>
+                                            <th>Kasir</th>
+                                            <th>Detail Item</th>
+                                            <th>Laba</th>
+                                            <th style="text-align:right">Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="t in laporanTrx" :key="t.id">
+                                            <tr>
+                                                <td class="text-xs whitespace-nowrap" x-text="t.waktu"></td>
+                                                <td><span class="badge badge-neutral capitalize" x-text="t.kasir"></span></td>
+                                                <td class="text-xs" style="min-width:200px" x-text="t.ringkasan"></td>
+                                                <td class="text-success font-semibold whitespace-nowrap">Rp <span x-text="formatRupiah(t.laba)"></span></td>
+                                                <td style="text-align:right" class="font-bold text-main whitespace-nowrap">Rp <span x-text="formatRupiah(t.total)"></span></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="empty" x-show="laporanTrx.length === 0">
+                                <i class="fas fa-chart-line"></i>
+                                Belum ada transaksi pada periode yang dipilih.
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ====================================================
+                         KELOLA PENGGUNA (ADMIN)
+                         ==================================================== -->
+                    <section x-show="activeTab === 'users'" x-transition.opacity.duration.250ms>
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Kelola Pengguna</h2>
+                                <p class="section-sub">Atur akun admin dan kasir yang dapat masuk ke aplikasi.</p>
+                            </div>
+                            <button type="button" class="btn btn-primary" @click="openUserModal()">
+                                <i class="fas fa-user-plus"></i> Tambah Pengguna
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 stagger mb-5">
+                            <div class="stat-card">
+                                <div class="stat-icon icon-indigo"><i class="fas fa-users"></i></div>
+                                <div class="stat-label">Total Pengguna</div>
+                                <div class="stat-value"><span x-text="users.length"></span> <span class="text-sm font-bold text-muted">akun</span></div>
+                                <div class="stat-meta"><span x-text="inactiveUserCount"></span> akun nonaktif</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-violet"><i class="fas fa-user-shield"></i></div>
+                                <div class="stat-label">Admin Aktif</div>
+                                <div class="stat-value"><span x-text="adminCount"></span> <span class="text-sm font-bold text-muted">akun</span></div>
+                                <div class="stat-meta">Akses penuh ke seluruh menu</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-emerald"><i class="fas fa-user-tie"></i></div>
+                                <div class="stat-label">Kasir Aktif</div>
+                                <div class="stat-value"><span x-text="kasirCount"></span> <span class="text-sm font-bold text-muted">akun</span></div>
+                                <div class="stat-meta">Akses kasir, stok &amp; tarif</div>
+                            </div>
+                        </div>
+
+                        <div class="card card-pad animate-in">
+                            <div class="card-head">
+                                <div>
+                                    <h3 class="card-title"><i class="fas fa-users-gear"></i> Daftar Pengguna</h3>
+                                    <p class="card-sub">PIN dipakai untuk masuk sesuai role masing-masing</p>
+                                </div>
+                                <span class="badge badge-primary"><i class="fas fa-lock"></i> Khusus Admin</span>
+                            </div>
+
+                            <div class="table-wrap">
+                                <table class="data">
+                                    <thead>
+                                        <tr>
+                                            <th>Pengguna</th>
+                                            <th>Role</th>
+                                            <th>PIN</th>
+                                            <th>Status</th>
+                                            <th style="text-align:right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="u in users" :key="u.id">
+                                            <tr>
+                                                <td>
+                                                    <div class="user-cell">
+                                                        <span class="avatar" x-text="u.nama.charAt(0).toUpperCase()"></span>
+                                                        <div class="min-w-0">
+                                                            <div class="user-cell-name">
+                                                                <span x-text="u.nama"></span>
+                                                                <span class="badge badge-info" style="padding:1px 6px;font-size:9px" x-show="u.id === currentUserId">Anda</span>
+                                                            </div>
+                                                            <div class="text-xs text-muted">Bergabung <span x-text="formatTanggal(u.createdAt)"></span></div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span class="badge" :class="u.role === 'admin' ? 'badge-primary' : 'badge-info'" x-text="u.role === 'admin' ? 'Admin' : 'Kasir'"></span>
+                                                </td>
+                                                <td>
+                                                    <div class="pin-cell">
+                                                        <span x-text="visiblePin === u.id ? u.pin : '••••'"></span>
+                                                        <button type="button" class="pin-eye" @click="visiblePin = visiblePin === u.id ? null : u.id" :title="visiblePin === u.id ? 'Sembunyikan PIN' : 'Lihat PIN'">
+                                                            <i :class="visiblePin === u.id ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span class="badge" :class="u.aktif ? 'badge-success' : 'badge-danger'" x-text="u.aktif ? 'Aktif' : 'Nonaktif'"></span>
+                                                </td>
+                                                <td style="text-align:right">
+                                                    <div class="table-actions">
+                                                        <button type="button" class="icon-btn sm" @click="editUser(u)" title="Edit pengguna">
+                                                            <i class="fas fa-pen"></i>
+                                                        </button>
+                                                        <button type="button" class="icon-btn sm danger" @click="hapusUser(u.id)" title="Hapus pengguna" :disabled="u.id === currentUserId">
+                                                            <i class="fas fa-trash-can"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="text-xs text-muted mt-4" style="line-height:1.7">
+                                <i class="fas fa-shield-halved"></i> Minimal satu admin aktif harus tersedia. Akun yang sedang digunakan tidak dapat dinonaktifkan atau dihapus.
+                            </div>
+                        </div>
+                    </section>
+
+                    <section x-show="activeTab === 'settings'" x-transition.opacity.duration.250ms>
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Pengaturan</h2>
+                                <p class="section-sub">Profil toko, tampilan, dan pengelolaan data.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+
+                            <!-- Profil toko -->
+                            <div class="card card-pad animate-in">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-store"></i> Profil Toko</h3>
+                                        <p class="card-sub">Tampil pada header dan struk</p>
+                                    </div>
+                                </div>
+                                <div class="space-y-3">
+                                    <div class="field">
+                                        <label class="label">Nama Toko</label>
+                                        <input type="text" class="input" x-model="storeName">
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Alamat Toko</label>
+                                        <input type="text" class="input" x-model="storeAddress">
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Telepon / WhatsApp</label>
+                                        <input type="text" class="input" x-model="storePhone">
+                                    </div>
+                                    <div class="field">
+                                        <label class="label">Catatan Kaki Struk</label>
+                                        <input type="text" class="input" x-model="storeFooter">
+                                    </div>
+                                    <button type="button" class="btn btn-primary" @click="saveSettings()">
+                                        <i class="fas fa-floppy-disk"></i> Simpan Pengaturan
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-5">
+                                <!-- Tampilan -->
+                                <div class="card card-pad animate-in">
+                                    <div class="card-head">
+                                        <div>
+                                            <h3 class="card-title"><i class="fas fa-palette"></i> Tampilan</h3>
+                                            <p class="card-sub">Sesuaikan suasana aplikasi</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="role-grid">
+                                        <button type="button" class="role-card" :class="{ active: theme === 'light' }" @click="theme = 'light'; applyTheme()">
+                                            <i class="fas fa-sun"></i>
+                                            <strong>Mode Terang</strong>
+                                            <small>Bersih &amp; lapang</small>
+                                        </button>
+                                        <button type="button" class="role-card" :class="{ active: theme === 'dark' }" @click="theme = 'dark'; applyTheme()">
+                                            <i class="fas fa-moon"></i>
+                                            <strong>Mode Gelap</strong>
+                                            <small>Nyaman di malam hari</small>
+                                        </button>
+                                    </div>
+
+                                    <div class="label mt-4 mb-2">Warna Aksen</div>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button" class="chip" :style="accent === 'indigo' ? 'border-color:var(--primary);background:var(--primary-soft)' : ''" @click="setAccent('indigo')">
+                                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);margin-right:6px"></span> Indigo
+                                        </button>
+                                        <button type="button" class="chip" :style="accent === 'violet' ? 'border-color:var(--primary);background:var(--primary-soft)' : ''" @click="setAccent('violet')">
+                                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#a855f7,#ec4899);margin-right:6px"></span> Violet
+                                        </button>
+                                        <button type="button" class="chip" :style="accent === 'emerald' ? 'border-color:var(--primary);background:var(--primary-soft)' : ''" @click="setAccent('emerald')">
+                                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#10b981,#06b6d4);margin-right:6px"></span> Emerald
+                                        </button>
+                                        <button type="button" class="chip" :style="accent === 'blue' ? 'border-color:var(--primary);background:var(--primary-soft)' : ''" @click="setAccent('blue')">
+                                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#06b6d4);margin-right:6px"></span> Biru
+                                        </button>
+                                        <button type="button" class="chip" :style="accent === 'rose' ? 'border-color:var(--primary);background:var(--primary-soft)' : ''" @click="setAccent('rose')">
+                                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#f43f5e,#fb7185);margin-right:6px"></span> Rose
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Data -->
+                                <div class="card card-pad animate-in">
+                                    <div class="card-head">
+                                        <div>
+                                            <h3 class="card-title"><i class="fas fa-database"></i> Data Aplikasi</h3>
+                                            <p class="card-sub">Data tersimpan di localStorage perangkat</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="list-row">
+                                        <div class="item-icon warning"><i class="fas fa-flask"></i></div>
+                                        <div class="flex-1 min-w-0">
+                                            <div class="text-sm font-semibold">Data contoh</div>
+                                            <div class="text-xs text-muted" x-text="hasDemoData ? 'Masih aktif di dashboard' : 'Tidak ada data contoh'"></div>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-ghost" @click="hapusDataDemo()" :disabled="!hasDemoData">Hapus</button>
+                                    </div>
+
+                                    <div class="list-row">
+                                        <div class="item-icon" style="background:rgba(244,63,94,.12);color:#f43f5e"><i class="fas fa-rotate-left"></i></div>
+                                        <div class="flex-1 min-w-0">
+                                            <div class="text-sm font-semibold">Reset seluruh data</div>
+                                            <div class="text-xs text-muted">Kembalikan ke kondisi awal</div>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-danger" @click="resetSemua()">Reset</button>
+                                    </div>
+
+                                    <div class="text-xs text-muted mt-4" style="line-height:1.7">
+                                        <i class="fas fa-shield-halved"></i> Tidak ada data yang dikirim ke server. Semua tersimpan di browser perangkat ini.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                </main>
+            </div>
+
+                        <!-- BOTTOM NAV (mobile) -->
+                        <!-- BOTTOM NAV (mobile dengan profil di kanan & popover ke atas) -->
+            <nav class="bottom-nav no-print" style="grid-template-columns: repeat(5, 1fr);">
+                <!-- Item Navigasi di Kiri -->
+                <template x-for="item in bottomNav.slice(0, 4)" :key="item.id">
+                    <button type="button" class="bottom-item" :class="{ active: activeTab === item.id }" @click="go(item.id)">
+                        <i :class="'fas ' + item.icon"></i>
+                        <span x-text="item.short"></span>
+                    </button>
+                </template>
+
+                <!-- Profil di Pojok Kanan Bottom Nav -->
+                <button type="button" class="bottom-profile-wrap" :class="{ active: mobileProfileOpen }" @click="mobileProfileOpen = !mobileProfileOpen; profileMenu = false" aria-label="Menu akun">
+                    <span class="bottom-profile-avatar" x-text="currentUserName.charAt(0).toUpperCase()"></span>
+                    <span class="truncate" x-text="roleName"></span>
+                </button>
+            </nav>
+
+            <!-- MOBILE PROFILE BOTTOM SHEET -->
+            <div class="mobile-profile-overlay no-print" x-show="mobileProfileOpen" x-transition.opacity @click="mobileProfileOpen = false"></div>
+            <div class="mobile-profile-sheet no-print" x-show="mobileProfileOpen"
+                 @keydown.escape.window="mobileProfileOpen = false" role="dialog" aria-modal="true" aria-label="Menu akun"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="opacity-0 translate-y-full"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-200"
+                 x-transition:leave-start="opacity-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 translate-y-full">
+                <div class="sheet-grab"></div>
+
+                <div class="sheet-head">
+                    <span class="avatar" x-text="currentUserName.charAt(0).toUpperCase()"></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="name truncate" x-text="currentUserName"></div>
+                        <div class="role" x-text="roleName + ' • Toko HNF'"></div>
+                    </div>
+                    <span class="badge" :class="currentUserRole === 'admin' ? 'badge-primary' : 'badge-info'" x-text="roleName"></span>
+                    <button type="button" class="sheet-close" @click="mobileProfileOpen = false" aria-label="Tutup menu">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="sheet-actions">
+                    <button type="button" class="sheet-action" @click="openProfileModal()">
+                        <i class="fas fa-user-pen"></i>
+                        <span>Edit Profil</span>
+                        <small>Ubah nama &amp; PIN akun</small>
+                    </button>
+                    <button type="button" class="sheet-action" @click="toggleTheme()">
+                        <i :class="theme === 'light' ? 'fas fa-moon' : 'fas fa-sun'"></i>
+                        <span x-text="theme === 'light' ? 'Mode Gelap' : 'Mode Terang'"></span>
+                        <small>Ubah tampilan aplikasi</small>
+                    </button>
+                    <button type="button" class="sheet-action" x-show="currentUserRole === 'admin'" @click="go('users')">
+                        <i class="fas fa-users-gear"></i>
+                        <span>Kelola Pengguna</span>
+                        <small>Atur akun admin &amp; kasir</small>
+                    </button>
+                    <button type="button" class="sheet-action" x-show="currentUserRole === 'admin'" @click="go('settings')">
+                        <i class="fas fa-gear"></i>
+                        <span>Pengaturan</span>
+                        <small>Profil toko &amp; data</small>
+                    </button>
+                </div>
+
+                <button type="button" class="sheet-logout" @click="logout()">
+                    <i class="fas fa-right-from-bracket"></i> Keluar / Ganti Akun
+                </button>
+            </div>
+        </div>
+    </template>
+
+    <!-- ============================================================
+         AREA CETAK STRUK THERMAL
+         ============================================================ -->
+    <div id="printArea">
+        <div class="print-receipt">
+            <div class="receipt-inner">
+                <div class="rc-center rc-store" x-text="storeName"></div>
+                <div class="rc-center rc-small" x-text="storeAddress"></div>
+                <div class="rc-center rc-small" x-text="storePhone"></div>
+                <div class="rc-dash"></div>
+                <div class="rc-line"><span>Tgl</span><span x-text="lastTrx.waktu"></span></div>
+                <div class="rc-line"><span>Kasir</span><span x-text="lastTrx.kasir"></span></div>
+                <div class="rc-line"><span>No</span><span x-text="lastTrx.id"></span></div>
+                <div class="rc-dash"></div>
+                <template x-for="(item, i) in (lastTrx.items || [])" :key="i">
+                    <div style="margin-bottom:2px">
+                        <div x-text="item.nama"></div>
+                        <div class="rc-line">
+                            <span><span x-text="item.qty"></span> <span x-text="item.satuan"></span> × <span x-text="formatRupiah(item.harga)"></span></span>
+                            <span class="rc-bold">Rp <span x-text="formatRupiah(item.qty * item.harga)"></span></span>
+                        </div>
+                    </div>
+                </template>
+                <div class="rc-dash"></div>
+                <div class="rc-line rc-bold"><span>TOTAL</span><span>Rp <span x-text="formatRupiah(lastTrx.total)"></span></span></div>
+                <div class="rc-line"><span>BAYAR</span><span>Rp <span x-text="formatRupiah(lastTrx.bayar)"></span></span></div>
+                <div class="rc-line"><span>KEMBALI</span><span>Rp <span x-text="formatRupiah(lastTrx.kembalian)"></span></span></div>
+                <div class="rc-dash"></div>
+                <div class="rc-center rc-small" x-text="storeFooter"></div>
+                <div class="rc-center rc-small" style="margin-top:4px">— Terima kasih —</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         AREA CETAK LAPORAN
+         ============================================================ -->
+    <div id="reportPrint">
+        <div class="print-report">
+            <h1 x-text="storeName"></h1>
+            <p x-text="storeAddress"></p>
+            <p x-text="storePhone"></p>
+
+            <h2>Laporan Keuangan</h2>
+            <p x-text="'Periode: ' + laporanRangeLabel"></p>
+            <p x-text="'Dicetak: ' + todayLabel"></p>
+
+            <table class="rp-summary">
+                <tbody>
+                    <tr><td>Total Omzet</td><td>Rp <span x-text="formatRupiah(laporanTotals.omzet)"></span></td></tr>
+                    <tr><td>Laba Kotor</td><td>Rp <span x-text="formatRupiah(laporanTotals.labaKotor)"></span></td></tr>
+                    <tr><td>Pengeluaran</td><td>Rp <span x-text="formatRupiah(laporanTotals.pengeluaran)"></span></td></tr>
+                    <tr><td><strong>Laba Bersih</strong></td><td>Rp <span x-text="formatRupiah(laporanTotals.labaBersih)"></span></td></tr>
+                    <tr><td>Jumlah Transaksi</td><td><span x-text="laporanTotals.trxCount"></span></td></tr>
+                </tbody>
+            </table>
+
+            <h2>Riwayat Transaksi</h2>
+            <table>
+                <thead>
+                    <tr><th>Waktu</th><th>Kasir</th><th>Ringkasan</th><th style="text-align:right">Total</th></tr>
+                </thead>
+                <tbody>
+                    <template x-for="t in laporanTrx" :key="t.id">
+                        <tr>
+                            <td x-text="t.waktu"></td>
+                            <td x-text="t.kasir"></td>
+                            <td x-text="t.ringkasan"></td>
+                            <td style="text-align:right;white-space:nowrap">Rp <span x-text="formatRupiah(t.total)"></span></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+            <p style="margin-top:16px">— Laporan dibuat otomatis oleh aplikasi Toko HNF —</p>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL CETAK FOTO
+         ============================================================ -->
+    <div class="modal-backdrop no-print" x-show="showFotoModal" x-transition.opacity @click.self="showFotoModal = false">
+        <div class="modal-card" x-show="showFotoModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title">Cetak Foto</h3>
+                    <p class="card-sub">Pilih ukuran dan jumlah lembar</p>
+                </div>
+                <button type="button" class="icon-btn sm" @click="showFotoModal = false"><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="modal-body space-y-3">
+                <div class="field">
+                    <label class="label">Ukuran Foto</label>
+                    <select class="select" x-model="fotoUkuran">
+                        <option value="2x3" x-text="'2×3 — Rp ' + formatRupiah(fotoTarifList['2x3']) + ' / lembar'"></option>
+                        <option value="3x4" x-text="'3×4 — Rp ' + formatRupiah(fotoTarifList['3x4']) + ' / lembar'"></option>
+                        <option value="4x6" x-text="'4×6 — Rp ' + formatRupiah(fotoTarifList['4x6']) + ' / lembar'"></option>
+                        <option value="2r" x-text="'2R — Rp ' + formatRupiah(fotoTarifList['2r']) + ' / lembar'"></option>
+                        <option value="3r" x-text="'3R — Rp ' + formatRupiah(fotoTarifList['3r']) + ' / lembar'"></option>
+                        <option value="4r" x-text="'4R — Rp ' + formatRupiah(fotoTarifList['4r']) + ' / lembar'"></option>
+                        <option value="5r" x-text="'5R — Rp ' + formatRupiah(fotoTarifList['5r']) + ' / lembar'"></option>
+                        <option value="10r" x-text="'10R — Rp ' + formatRupiah(fotoTarifList['10r']) + ' / lembar'"></option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label class="label">Jumlah Lembar</label>
+                    <div class="flex items-center gap-3">
+                        <div class="qty-ctrl">
+                            <button type="button" @click="fotoQty = Math.max(1, fotoQty - 1)">−</button>
+                            <span style="min-width:32px" x-text="fotoQty"></span>
+                            <button type="button" @click="fotoQty = fotoQty + 1">+</button>
+                        </div>
+                        <span class="text-xs text-muted">× Rp <span x-text="formatRupiah(fotoTarifList[fotoUkuran])"></span></span>
+                    </div>
+                </div>
+
+                <div class="pay-box">
+                    <span>Subtotal</span>
+                    <strong>Rp <span x-text="formatRupiah((parseInt(fotoQty) || 0) * (fotoTarifList[fotoUkuran] || 0))"></span></strong>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" @click="showFotoModal = false">Batal</button>
+                <button type="button" class="btn btn-primary" @click="addFotoToCart()"><i class="fas fa-cart-plus"></i> Tambah ke Keranjang</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL LAYANAN CETAK
+         ============================================================ -->
+    <div class="modal-backdrop no-print" x-show="showJasaModal" x-transition.opacity @click.self="showJasaModal = false">
+        <div class="modal-card" style="max-width:430px" x-show="showJasaModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title" x-text="jasaForm.nama"></h3>
+                    <p class="card-sub">Rp <span x-text="formatRupiah(jasaForm.harga)"></span> per lembar</p>
+                </div>
+                <button type="button" class="icon-btn sm" @click="showJasaModal = false"><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="modal-body space-y-3">
+                <div class="field">
+                    <label class="label">Jumlah Lembar</label>
+                    <div class="flex items-center gap-3">
+                        <div class="qty-ctrl">
+                            <button type="button" @click="jasaForm.qty = Math.max(1, jasaForm.qty - 1)">−</button>
+                            <span style="min-width:32px" x-text="jasaForm.qty"></span>
+                            <button type="button" @click="jasaForm.qty = jasaForm.qty + 1">+</button>
+                        </div>
+                        <span class="text-xs text-muted">lembar</span>
+                    </div>
+                </div>
+                <div class="pay-box">
+                    <span>Subtotal</span>
+                    <strong>Rp <span x-text="formatRupiah((parseInt(jasaForm.qty) || 0) * (jasaForm.harga || 0))"></span></strong>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" @click="showJasaModal = false">Batal</button>
+                <button type="button" class="btn btn-primary" @click="confirmJasa()"><i class="fas fa-cart-plus"></i> Tambah</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL FORM BARANG
+         ============================================================ -->
+    <div class="modal-backdrop no-print" x-show="showBarangModal" x-transition.opacity @click.self="showBarangModal = false">
+        <div class="modal-card" style="max-width:620px" x-show="showBarangModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title" x-text="isEditBarang ? 'Edit Barang' : 'Tambah Barang Baru'"></h3>
+                    <p class="card-sub">Lengkapi informasi stok dan harga</p>
+                </div>
+                <button type="button" class="icon-btn sm" @click="showBarangModal = false"><i class="fas fa-xmark"></i></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="field">
+                            <label class="label">Kode / Barcode</label>
+                            <input type="text" class="input" x-model="barangForm.kode" placeholder="ATK001">
+                        </div>
+                        <div class="field">
+                            <label class="label">Lokasi Rak</label>
+                            <input type="text" class="input" x-model="barangForm.rak" placeholder="Rak A1">
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label class="label">Nama Barang</label>
+                        <input type="text" class="input" x-model="barangForm.nama" placeholder="Contoh: Buku Tulis Sidu 38L">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="field">
+                            <label class="label">Stok (pcs)</label>
+                            <input type="number" class="input" min="0" x-model.number="barangForm.stok">
+                        </div>
+                        <div class="field">
+                            <label class="label">Stok Minimum</label>
+                            <input type="number" class="input" min="0" x-model.number="barangForm.minStok">
+                        </div>
+                        <div class="field">
+                            <label class="label">Harga Modal / pcs</label>
+                            <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                   :value="barangForm.hargaBeliPcs ? formatRupiah(barangForm.hargaBeliPcs) : ''"
+                                   @focus="$event.target.select()" @input="formatRupiahInput($event, barangForm, 'hargaBeliPcs')">
+                        </div>
+                        <div class="field">
+                            <label class="label">Harga Jual / pcs</label>
+                            <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                   :value="barangForm.hargaJualPcs ? formatRupiah(barangForm.hargaJualPcs) : ''"
+                                   @focus="$event.target.select()" @input="formatRupiahInput($event, barangForm, 'hargaJualPcs')">
+                        </div>
+                        <div class="field">
+                            <label class="label">Harga Jual / pack</label>
+                            <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                   :value="barangForm.hargaJualPack ? formatRupiah(barangForm.hargaJualPack) : ''"
+                                   @focus="$event.target.select()" @input="formatRupiahInput($event, barangForm, 'hargaJualPack')">
+                        </div>
+                        <div class="field">
+                            <label class="label">Isi per Pack (pcs)</label>
+                            <input type="number" class="input" min="1" x-model.number="barangForm.isiPack">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" @click="showBarangModal = false">Batal</button>
+                <button type="button" class="btn btn-primary" @click="saveBarang()"><i class="fas fa-floppy-disk"></i> Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL TRANSAKSI BERHASIL
+         ============================================================ -->
+    <div class="modal-backdrop no-print" x-show="showSuccess" x-transition.opacity @click.self="showSuccess = false">
+        <div class="modal-card" style="max-width:420px" x-show="showSuccess" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-body" style="text-align:center">
+                <div class="success-icon"><i class="fas fa-check"></i></div>
+                <h3 class="modal-title">Transaksi Berhasil</h3>
+                <p class="card-sub" x-text="lastTrx.waktu + ' • ' + lastTrx.kasir"></p>
+
+                <div class="pay-summary">
+                    <div class="pay-box">
+                        <span>Total Bayar</span>
+                        <strong>Rp <span x-text="formatRupiah(lastTrx.total)"></span></strong>
+                    </div>
+                    <div class="pay-box">
+                        <span>Kembalian</span>
+                        <strong class="text-success">Rp <span x-text="formatRupiah(lastTrx.kembalian)"></span></strong>
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" class="btn btn-ghost flex-1" @click="showSuccess = false; go('pos')">Transaksi Baru</button>
+                    <button type="button" class="btn btn-primary flex-1" @click="cetakStruk()"><i class="fas fa-print"></i> Cetak Struk</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL EDIT PROFIL
+         ============================================================ -->
+    <div class="modal-backdrop no-print" x-show="showProfileModal" x-transition.opacity @click.self="showProfileModal = false">
+        <div class="modal-card" style="max-width:460px" x-show="showProfileModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title">Edit Profil</h3>
+                    <p class="card-sub">Perbarui nama dan PIN akun Anda</p>
+                </div>
+                <button type="button" class="icon-btn sm" @click="showProfileModal = false"><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="modal-body space-y-3">
+                <div class="profile-summary">
+                    <span class="avatar" style="width:44px;height:44px;font-size:16px" x-text="currentUserName.charAt(0).toUpperCase()"></span>
+                    <div class="min-w-0">
+                        <div class="font-bold text-sm truncate" x-text="currentUserName"></div>
+                        <div class="text-xs text-muted" x-text="roleName + ' • Toko HNF'"></div>
+                    </div>
+                    <span class="badge" :class="currentUserRole === 'admin' ? 'badge-primary' : 'badge-info'" x-text="roleName"></span>
+                </div>
+
+                <div class="field">
+                    <label class="label">Nama Lengkap</label>
+                    <input type="text" class="input" x-model="profileForm.nama" placeholder="Nama pengguna">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="field">
+                        <label class="label">PIN Baru <span class="text-muted font-normal">(opsional)</span></label>
+                        <input type="password" class="input" inputmode="numeric" maxlength="6" x-model="profileForm.pin" placeholder="••••" autocomplete="new-password">
+                    </div>
+                    <div class="field">
+                        <label class="label">Ulangi PIN Baru</label>
+                        <input type="password" class="input" inputmode="numeric" maxlength="6" x-model="profileForm.pin2" placeholder="••••" autocomplete="new-password">
+                    </div>
+                </div>
+                <p class="text-xs text-muted" style="line-height:1.6">Kosongkan PIN jika tidak ingin mengubahnya. PIN harus 3–6 digit dan unik untuk role yang sama.</p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" @click="showProfileModal = false">Batal</button>
+                <button type="button" class="btn btn-primary" @click="saveProfile()"><i class="fas fa-floppy-disk"></i> Simpan Profil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL TAMBAH / EDIT PENGGUNA
+         ============================================================ -->
+    <div class="modal-backdrop no-print" x-show="showUserModal" x-transition.opacity @click.self="showUserModal = false">
+        <div class="modal-card" style="max-width:500px" x-show="showUserModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title" x-text="isEditUser ? 'Edit Pengguna' : 'Tambah Pengguna'"></h3>
+                    <p class="card-sub">Akun ini dapat digunakan untuk masuk ke aplikasi</p>
+                </div>
+                <button type="button" class="icon-btn sm" @click="showUserModal = false"><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="modal-body space-y-3">
+                <div class="field">
+                    <label class="label">Nama Lengkap</label>
+                    <input type="text" class="input" x-model="userForm.nama" placeholder="Contoh: Siti Aminah">
+                </div>
+                <div class="field">
+                    <label class="label">Role</label>
+                    <select class="select" x-model="userForm.role">
+                        <option value="admin">Admin — akses penuh</option>
+                        <option value="kasir">Kasir — transaksi &amp; stok</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="label">PIN <span class="text-muted font-normal" x-text="isEditUser ? '(kosongkan jika tidak diubah)' : ''"></span></label>
+                    <input type="password" class="input" inputmode="numeric" maxlength="6" x-model="userForm.pin" placeholder="3–6 digit angka" autocomplete="new-password">
+                    <p class="text-xs text-muted mt-1">PIN dipakai saat login bersama role yang dipilih.</p>
+                </div>
+                <label class="check-row">
+                    <input type="checkbox" x-model="userForm.aktif">
+                    <span>
+                        <strong>Akun aktif</strong>
+                        <small>Pengguna nonaktif tidak dapat masuk</small>
+                    </span>
+                </label>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" @click="showUserModal = false">Batal</button>
+                <button type="button" class="btn btn-primary" @click="saveUser()"><i class="fas fa-floppy-disk"></i> Simpan Pengguna</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL KONFIRMASI
+         ============================================================ -->
+    <div class="modal-backdrop no-print" x-show="confirmDialog.open" x-transition.opacity @click.self="confirmCancel()">
+        <div class="modal-card" style="max-width:400px" x-show="confirmDialog.open" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-body" style="text-align:center">
+                <div class="success-icon" style="background:rgba(244,63,94,.12);color:#f43f5e"><i class="fas fa-triangle-exclamation"></i></div>
+                <h3 class="modal-title" x-text="confirmDialog.title"></h3>
+                <p class="card-sub mt-2" style="font-size:12.5px;line-height:1.7" x-text="confirmDialog.message"></p>
+                <div class="flex gap-2 mt-5">
+                    <button type="button" class="btn btn-ghost flex-1" @click="confirmCancel()">Batal</button>
+                    <button type="button" class="btn btn-danger flex-1" @click="confirmOk()">Ya, lanjutkan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div class="toast" :class="toast.type" x-show="toast.show" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+        <i :class="toast.type === 'success' ? 'fas fa-circle-check' : toast.type === 'error' ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+        <span x-text="toast.message"></span>
+    </div>
+
+    <!-- Script Utama -->
+    <script src="script.js"></script>
+</body>
+</html>

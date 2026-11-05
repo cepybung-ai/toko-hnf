@@ -1,0 +1,1672 @@
+/* ============================================================
+   TOKO HNF — Kasir, Stok, Fotocopy & ATK
+   Logika aplikasi (Alpine.js) + Chart.js
+   ============================================================ */
+
+const HNF = {
+    barang: 'toko_hnf_barang',
+    trx: 'toko_hnf_trx',
+    exp: 'toko_hnf_exp',
+    tarifs: 'toko_hnf_tarifs',
+    foto: 'toko_hnf_fototarif',
+    settings: 'toko_hnf_settings',
+    users: 'toko_hnf_users',
+    seeded: 'toko_hnf_seeded',
+    theme: 'toko_hnf_theme',
+    accent: 'toko_hnf_accent',
+    session: 'toko_hnf_session'
+};
+
+const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
+
+function tokoApp() {
+    const defaultBarang = [
+        { id: 1, kode: 'ATK001', nama: 'Buku Tulis Sidu 38L', rak: 'Rak A1', stok: 50, minStok: 5, hargaBeliPcs: 3500, hargaJualPcs: 4500, hargaJualPack: 43000, isiPack: 10 },
+        { id: 2, kode: 'ATK002', nama: 'Pulpen Standard AE7', rak: 'Rak B1', stok: 60, minStok: 10, hargaBeliPcs: 2000, hargaJualPcs: 3000, hargaJualPack: 32000, isiPack: 12 },
+        { id: 3, kode: 'KRT001', nama: 'Kertas HVS A4 70gsm Sidu', rak: 'Gudang', stok: 8, minStok: 2, hargaBeliPcs: 42000, hargaJualPcs: 48000, hargaJualPack: 0, isiPack: 1 }
+    ];
+
+    const defaultUsers = [
+        { id: 'user-admin', nama: 'Administrator', role: 'admin', pin: '123', aktif: true, createdAt: Date.now() },
+        { id: 'user-kasir', nama: 'Kasir Toko', role: 'kasir', pin: '123', aktif: true, createdAt: Date.now() }
+    ];
+
+    return {
+        /* ---------- Sesi & UI ---------- */
+        isLoggedIn: false,
+        loginRole: 'admin',
+        loginPin: '',
+        loginError: '',
+        currentUser: null,
+        activeTab: 'dashboard',
+        sidebarOpen: false,
+        theme: 'light',
+        accent: 'indigo',
+
+        /* ---------- Pengguna & profil ---------- */
+        users: [],
+        profileMenu: false,
+        mobileProfileOpen: false,
+        mobileNavOpen: false,
+        mobileMenu: false,
+        showProfileModal: false,
+        profileForm: { nama: '', pin: '', pin2: '' },
+        showUserModal: false,
+        isEditUser: false,
+        userForm: { id: null, nama: '', role: 'kasir', pin: '', aktif: true },
+        visiblePin: null,
+
+        /* ---------- Profil toko ---------- */
+        storeName: 'TOKO HNF',
+        storeAddress: 'Jl. Raya Pendidikan No. 12',
+        storePhone: '0812-3456-7890',
+        storeFooter: 'Terima Kasih, Selamat Belanja Kembali!',
+
+        /* ---------- Master data ---------- */
+        tarifs: { fc1: 250, fc2: 400, bw: 500, warna: 1500 },
+        fotoTarifList: { '2x3': 1000, '3x4': 1500, '4x6': 2000, '2r': 3000, '3r': 5000, '4r': 7000, '5r': 10000, '10r': 25000 },
+        barangList: JSON.parse(JSON.stringify(defaultBarang)),
+        transaksiList: [],
+        pengeluaranList: [],
+
+        /* ---------- POS ---------- */
+        cart: [],
+        bayar: 0,
+        searchQuery: '',
+        barangQuery: '',
+        stockFilter: 'all',
+
+        /* ---------- Laporan ---------- */
+        laporanPeriode: '7',
+
+        /* ---------- Modal ---------- */
+        showFotoModal: false,
+        fotoUkuran: '4r',
+        fotoQty: 1,
+        showJasaModal: false,
+        jasaForm: { jenis: 'fc1', nama: '', harga: 0, qty: 1 },
+        showBarangModal: false,
+        isEditBarang: false,
+        barangForm: { id: null, kode: '', nama: '', rak: '', stok: 0, minStok: 5, hargaBeliPcs: 0, hargaJualPcs: 0, hargaJualPack: 0, isiPack: 1 },
+        showSuccess: false,
+        confirmDialog: { open: false, title: '', message: '' },
+        toast: { show: false, message: '', type: 'success' },
+        expForm: { ket: '', nominal: '', kategori: 'Operasional' },
+        lastTrx: { waktu: '', kasir: '', items: [], total: 0, bayar: 0, kembalian: 0 },
+
+        /* =====================================================
+           INISIALISASI
+           ===================================================== */
+        init() {
+            this.bootstrapData();
+            document.documentElement.setAttribute('data-theme', this.theme);
+            document.documentElement.setAttribute('data-accent', this.accent);
+
+            try {
+                const sess = JSON.parse(sessionStorage.getItem(HNF.session) || 'null');
+                if (sess) {
+                    const user = this.users.find(u => u.id === sess.userId && u.aktif)
+                        || this.users.find(u => u.role === sess.role && u.aktif);
+                    if (user) {
+                        this.currentUser = this.toSessionUser(user);
+                        this.isLoggedIn = true;
+                    } else {
+                        sessionStorage.removeItem(HNF.session);
+                    }
+                }
+            } catch (e) { /* abaikan */ }
+
+            window.addEventListener('afterprint', () => document.body.removeAttribute('data-print'));
+
+            const hashTab = (location.hash || '').replace('#', '');
+            if (hashTab && this.navItems.some(item => item.id === hashTab)) {
+                this.activeTab = hashTab;
+            }
+
+            this.$watch('activeTab', () => {
+                this.sidebarOpen = false;
+                this.$nextTick(() => this.renderCharts());
+            });
+            this.$watch('laporanPeriode', () => this.$nextTick(() => this.renderCharts()));
+
+            this.$nextTick(() => setTimeout(() => this.renderCharts(), 150));
+        },
+
+        bootstrapData() {
+            const barang = this.loadJSON(HNF.barang, null);
+            if (Array.isArray(barang) && barang.length) this.barangList = barang;
+
+            const trx = this.loadJSON(HNF.trx, null);
+            if (Array.isArray(trx)) this.transaksiList = trx.map(t => this.migrateTrx(t));
+
+            const exp = this.loadJSON(HNF.exp, null);
+            if (Array.isArray(exp)) this.pengeluaranList = exp.map(e => this.migrateExp(e));
+
+            const tarifs = this.loadJSON(HNF.tarifs, null);
+            if (tarifs) this.tarifs = { ...this.tarifs, ...tarifs };
+
+            const foto = this.loadJSON(HNF.foto, null);
+            if (foto) this.fotoTarifList = { ...this.fotoTarifList, ...foto };
+
+            const settings = this.loadJSON(HNF.settings, null);
+            if (settings) {
+                this.storeName = settings.storeName ?? this.storeName;
+                this.storeAddress = settings.storeAddress ?? this.storeAddress;
+                this.storePhone = settings.storePhone ?? this.storePhone;
+                this.storeFooter = settings.storeFooter ?? this.storeFooter;
+            }
+
+            const users = this.loadJSON(HNF.users, null);
+            if (Array.isArray(users) && users.length) {
+                this.users = users.map(u => ({
+                    id: u.id || 'user-' + Date.now() + Math.random().toString(16).slice(2),
+                    nama: String(u.nama || '').trim() || 'Pengguna',
+                    role: u.role === 'admin' ? 'admin' : 'kasir',
+                    pin: String(u.pin || '123'),
+                    aktif: u.aktif !== false,
+                    createdAt: u.createdAt || Date.now()
+                }));
+            } else {
+                this.users = JSON.parse(JSON.stringify(defaultUsers));
+                this.persistUsers();
+            }
+
+            this.theme = localStorage.getItem(HNF.theme) || 'light';
+            this.accent = localStorage.getItem(HNF.accent) || 'indigo';
+
+            this.seedDemoData();
+        },
+
+        loadJSON(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (e) {
+                return fallback;
+            }
+        },
+
+        /* =====================================================
+           DEMO DATA (sekali saja, bisa dihapus di Pengaturan)
+           ===================================================== */
+        seedDemoData() {
+            if (localStorage.getItem(HNF.seeded)) return;
+            if (this.transaksiList.length || this.pengeluaranList.length) {
+                localStorage.setItem(HNF.seeded, '1');
+                return;
+            }
+
+            const demoTrx = [];
+            const jasaList = [
+                { nama: 'Fotocopy 1 Muka', harga: this.tarifs.fc1, kategori: 'Layanan' },
+                { nama: 'Fotocopy 2 Muka', harga: this.tarifs.fc2, kategori: 'Layanan' },
+                { nama: 'Cetak Dokumen B/W', harga: this.tarifs.bw, kategori: 'Layanan' },
+                { nama: 'Cetak Dokumen Warna', harga: this.tarifs.warna, kategori: 'Layanan' },
+                { nama: 'Cetak Foto 4R', harga: this.fotoTarifList['4r'], kategori: 'Foto' }
+            ];
+
+            for (let d = 6; d >= 0; d--) {
+                const jumlah = d === 0 ? 3 : 2 + Math.floor(Math.random() * 3);
+                for (let i = 0; i < jumlah; i++) {
+                    const dt = new Date();
+                    dt.setDate(dt.getDate() - d);
+                    dt.setHours(9 + Math.floor(Math.random() * 9), Math.floor(Math.random() * 59), Math.floor(Math.random() * 59), 0);
+
+                    const items = [];
+                    const n = 1 + Math.floor(Math.random() * 3);
+                    for (let j = 0; j < n; j++) {
+                        const b = this.barangList[Math.floor(Math.random() * this.barangList.length)];
+                        if (!b) continue;
+                        const qty = 1 + Math.floor(Math.random() * 4);
+                        items.push({
+                            lineId: 'demo-' + d + '-' + i + '-' + j,
+                            id: b.id, nama: b.nama, harga: b.hargaJualPcs, qty: qty, satuan: 'pcs',
+                            modal: b.hargaBeliPcs, kategori: 'Produk', qtyPcsPotong: 1
+                        });
+                    }
+                    if (Math.random() > 0.35) {
+                        const j = jasaList[Math.floor(Math.random() * jasaList.length)];
+                        items.push({
+                            lineId: 'demo-jasa-' + d + '-' + i, id: 'jasa_demo_' + Date.now() + '_' + i,
+                            nama: j.nama, harga: j.harga, qty: 2 + Math.floor(Math.random() * 18),
+                            satuan: 'lbr', modal: 0, kategori: j.kategori, qtyPcsPotong: 0
+                        });
+                    }
+                    if (!items.length) continue;
+
+                    const total = items.reduce((s, it) => s + it.harga * it.qty, 0);
+                    const laba = items.reduce((s, it) => s + (it.harga - it.modal) * it.qty, 0);
+                    const bayar = Math.ceil(total / 5000) * 5000;
+                    demoTrx.push({
+                        id: 'DEMO-' + dt.getTime(),
+                        ts: dt.getTime(),
+                        waktu: dt.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+                        kasir: i % 2 === 0 ? 'admin' : 'kasir',
+                        items: items,
+                        total: total,
+                        bayar: bayar,
+                        kembalian: bayar - total,
+                        laba: laba,
+                        ringkasan: items.map(it => it.qty + 'x ' + it.nama).join(', '),
+                        demo: true
+                    });
+                }
+            }
+
+            demoTrx.sort((a, b) => b.ts - a.ts);
+            this.transaksiList = demoTrx;
+
+            const expItems = [
+                { ket: 'Pembelian tinta printer Epson', nominal: 85000, kategori: 'Belanja Stok', d: 5 },
+                { ket: 'Token listrik toko', nominal: 150000, kategori: 'Listrik & Air', d: 4 },
+                { ket: 'Plastik kemasan & kantong', nominal: 45000, kategori: 'Operasional', d: 2 },
+                { ket: 'Gaji karyawan mingguan', nominal: 300000, kategori: 'Gaji', d: 1 }
+            ];
+            this.pengeluaranList = expItems.map((e, i) => {
+                const dt = new Date();
+                dt.setDate(dt.getDate() - e.d);
+                dt.setHours(10 + i, 15, 0, 0);
+                return {
+                    id: 'EXP-DEMO-' + i, ts: dt.getTime(),
+                    waktu: dt.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+                    ket: e.ket, nominal: e.nominal, kategori: e.kategori, demo: true
+                };
+            });
+
+            this.persistTrx();
+            this.persistExp();
+            localStorage.setItem(HNF.seeded, '1');
+        },
+
+        migrateTrx(t) {
+            const items = (t.items || []).map(it => ({
+                ...it,
+                kategori: it.kategori || this.inferKategori(it)
+            }));
+            return {
+                ...t,
+                ts: t.ts || this.parseWaktu(t.waktu),
+                items: items,
+                laba: typeof t.laba === 'number' ? t.laba : 0
+            };
+        },
+
+        migrateExp(e) {
+            return {
+                ...e,
+                ts: e.ts || this.parseWaktu(e.waktu),
+                kategori: e.kategori || 'Operasional'
+            };
+        },
+
+        parseWaktu(str) {
+            if (!str) return Date.now();
+            const m = String(str).match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})[, ]+(\d{1,2})[.:](\d{2})(?:[.:](\d{2}))?/);
+            if (m) return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0)).getTime();
+            const d = new Date(str);
+            return isNaN(d.getTime()) ? Date.now() : d.getTime();
+        },
+
+        /* =====================================================
+           UTILITAS
+           ===================================================== */
+        formatRupiah(angka) {
+            const n = Number(angka);
+            return new Intl.NumberFormat('id-ID').format(Number.isFinite(n) ? n : 0);
+        },
+
+        formatRupiahInput(e, obj, key) {
+            const target = obj || this;
+            const el = e.target;
+            const raw = el.value;
+            const caret = typeof el.selectionStart === 'number' ? el.selectionStart : raw.length;
+            const digitsBefore = raw.slice(0, caret).replace(/\D/g, '').length;
+            let digits = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
+            const num = digits ? parseInt(digits, 10) : 0;
+
+            target[key] = num;
+            const formatted = digits ? this.formatRupiah(num) : '';
+            el.value = formatted;
+
+            let pos = 0;
+            let seen = 0;
+            while (pos < formatted.length && seen < digitsBefore) {
+                if (/\d/.test(formatted[pos])) seen++;
+                pos++;
+            }
+            try { el.setSelectionRange(pos, pos); } catch (err) { /* abaikan */ }
+        },
+
+        formatCompact(angka) {
+            const n = Number(angka) || 0;
+            const a = Math.abs(n);
+            if (a >= 1e9) return (n / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' M';
+            if (a >= 1e6) return (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt';
+            if (a >= 1e3) return (n / 1e3).toLocaleString('id-ID', { maximumFractionDigits: 0 }) + ' rb';
+            return String(n);
+        },
+
+        dayKey(date) {
+            const d = date instanceof Date ? date : new Date(date);
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        },
+
+        startOfDay(date) {
+            const d = new Date(date);
+            d.setHours(0, 0, 0, 0);
+            return d.getTime();
+        },
+
+        trxDate(t) {
+            return new Date(t.ts || this.parseWaktu(t.waktu));
+        },
+
+        expDate(e) {
+            return new Date(e.ts || this.parseWaktu(e.waktu));
+        },
+
+        inferKategori(item) {
+            const id = String(item.id || '');
+            const nama = String(item.nama || '').toLowerCase();
+            if (id.startsWith('foto') || nama.includes('foto')) return 'Foto';
+            if (id.startsWith('jasa') || nama.includes('fotocopy') || nama.includes('cetak dokumen')) return 'Layanan';
+            return 'Produk';
+        },
+
+        itemKategori(item) {
+            return item.kategori || this.inferKategori(item);
+        },
+
+        notify(message, type = 'success') {
+            this.toast = { show: true, message: message, type: type };
+            if (this._toastTimer) clearTimeout(this._toastTimer);
+            this._toastTimer = setTimeout(() => { this.toast.show = false; }, 3200);
+        },
+
+        askConfirm(title, message, action) {
+            this._confirmAction = action;
+            this.confirmDialog = { open: true, title: title, message: message };
+            this.showFotoModal = false;
+            this.showJasaModal = false;
+            this.showBarangModal = false;
+        },
+
+        confirmOk() {
+            const action = this._confirmAction;
+            this._confirmAction = null;
+            this.confirmDialog.open = false;
+            if (typeof action === 'function') action();
+        },
+
+        confirmCancel() {
+            this._confirmAction = null;
+            this.confirmDialog.open = false;
+        },
+
+        /* =====================================================
+           SESI
+           ===================================================== */
+        login() {
+            const pin = String(this.loginPin || '').trim();
+            const user = this.users.find(u =>
+                u.aktif && u.role === this.loginRole && String(u.pin) === pin
+            );
+
+            if (!user) {
+                const anyUser = this.users.some(u => u.aktif && u.role === this.loginRole);
+                this.loginError = anyUser
+                    ? 'PIN salah untuk role ' + (this.loginRole === 'admin' ? 'Admin' : 'Kasir') + '.'
+                    : 'Belum ada akun aktif untuk role ini. Hubungi admin.';
+                return;
+            }
+
+            this.currentUser = this.toSessionUser(user);
+            this.isLoggedIn = true;
+            this.loginError = '';
+            this.loginPin = '';
+            this.activeTab = 'dashboard';
+            this.profileMenu = false;
+            this.mobileProfileOpen = false;
+            this.mobileNavOpen = false;
+            this.mobileMenu = false;
+            sessionStorage.setItem(HNF.session, JSON.stringify({ userId: user.id, role: user.role }));
+            this.$nextTick(() => setTimeout(() => this.renderCharts(), 120));
+        },
+
+        logout() {
+            this.isLoggedIn = false;
+            this.loginPin = '';
+            this.currentUser = null;
+            this.loginRole = 'admin';
+            this.activeTab = 'dashboard';
+            this.sidebarOpen = false;
+            this.profileMenu = false;
+            this.mobileProfileOpen = false;
+            this.showProfileModal = false;
+            this.showUserModal = false;
+            this.visiblePin = null;
+            sessionStorage.removeItem(HNF.session);
+        },
+
+        toSessionUser(user) {
+            return { id: user.id, nama: user.nama, role: user.role };
+        },
+
+        get currentUserRole() {
+            return this.currentUser ? this.currentUser.role : 'admin';
+        },
+
+        get currentUserId() {
+            return this.currentUser ? this.currentUser.id : null;
+        },
+
+        get currentUserName() {
+            return this.currentUser ? this.currentUser.nama : 'Administrator';
+        },
+
+        get roleName() {
+            return this.currentUserRole === 'admin' ? 'Admin' : 'Kasir';
+        },
+
+        get roleLabel() {
+            return this.currentUserName;
+        },
+
+        get todayLabel() {
+            return new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        },
+
+        get greeting() {
+            const h = new Date().getHours();
+            if (h < 11) return 'Selamat pagi';
+            if (h < 15) return 'Selamat siang';
+            if (h < 18) return 'Selamat sore';
+            return 'Selamat malam';
+        },
+
+        /* =====================================================
+           TEMA & WARNA
+           ===================================================== */
+        applyTheme(persist = true) {
+            document.documentElement.setAttribute('data-theme', this.theme);
+            if (persist) localStorage.setItem(HNF.theme, this.theme);
+            this.$nextTick(() => this.renderCharts());
+        },
+
+        toggleTheme() {
+            this.theme = this.theme === 'light' ? 'dark' : 'light';
+            this.applyTheme();
+        },
+
+        applyAccent(persist = true) {
+            document.documentElement.setAttribute('data-accent', this.accent);
+            if (persist) localStorage.setItem(HNF.accent, this.accent);
+            this.$nextTick(() => this.renderCharts());
+        },
+
+        setAccent(accent) {
+            this.accent = accent;
+            this.applyAccent();
+            this.notify('Warna tema diperbarui');
+        },
+
+        /* =====================================================
+           NAVIGASI
+           ===================================================== */
+        go(tab) {
+            if (tab === 'users' && this.currentUserRole !== 'admin') return;
+            this.activeTab = tab;
+            this.sidebarOpen = false;
+            this.profileMenu = false;
+            this.mobileProfileOpen = false;
+            try {
+                history.replaceState(null, '', location.pathname + location.search + '#' + tab);
+            } catch (e) { /* abaikan */ }
+        },
+
+        get navItems() {
+            const all = [
+                { id: 'dashboard', label: 'Dashboard', short: 'Dashboard', icon: 'fa-chart-pie', sub: 'Ringkasan performa toko' },
+                { id: 'pos', label: 'Kasir (POS)', short: 'Kasir', icon: 'fa-cash-register', sub: 'Transaksi penjualan & layanan' },
+                { id: 'barang', label: 'Stok Barang', short: 'Barang', icon: 'fa-boxes-stacked', sub: 'Kelola stok, rak & harga' },
+                { id: 'jasa', label: 'Tarif Jasa', short: 'Jasa', icon: 'fa-print', sub: 'Fotocopy, cetak & foto' },
+                { id: 'pengeluaran', label: 'Pengeluaran', short: 'Biaya', icon: 'fa-wallet', sub: 'Biaya operasional toko', admin: true },
+                { id: 'laporan', label: 'Laporan', short: 'Laporan', icon: 'fa-chart-line', sub: 'Keuangan & laba rugi', admin: true },
+                { id: 'users', label: 'Kelola Pengguna', short: 'Pengguna', icon: 'fa-users-gear', sub: 'Akun admin & kasir', admin: true },
+                { id: 'settings', label: 'Pengaturan', short: 'Setelan', icon: 'fa-gear', sub: 'Profil toko & preferensi', admin: true }
+            ];
+            return all.filter(item => !item.admin || this.currentUserRole === 'admin');
+        },
+
+        get bottomNav() {
+            const ids = this.currentUserRole === 'admin'
+                ? ['dashboard', 'pos', 'barang', 'laporan']
+                : ['dashboard', 'pos', 'barang', 'jasa'];
+            return this.navItems.filter(item => ids.includes(item.id));
+        },
+
+        get activeNav() {
+            return this.navItems.find(item => item.id === this.activeTab) || this.navItems[0];
+        },
+
+        get adminCount() {
+            return this.users.filter(u => u.role === 'admin' && u.aktif).length;
+        },
+
+        get kasirCount() {
+            return this.users.filter(u => u.role === 'kasir' && u.aktif).length;
+        },
+
+        get inactiveUserCount() {
+            return this.users.filter(u => !u.aktif).length;
+        },
+
+        /* =====================================================
+           STATISTIK
+           ===================================================== */
+        get todayTrx() {
+            const key = this.dayKey(new Date());
+            return this.transaksiList.filter(t => this.dayKey(this.trxDate(t)) === key);
+        },
+
+        get stats() {
+            const today = this.todayTrx;
+            const omzet = today.reduce((s, t) => s + (t.total || 0), 0);
+            const labaKotor = today.reduce((s, t) => s + (t.laba || 0), 0);
+            const key = this.dayKey(new Date());
+
+            const pengeluaran = this.pengeluaranList
+                .filter(e => this.dayKey(this.expDate(e)) === key)
+                .reduce((s, e) => s + (e.nominal || 0), 0);
+
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yKey = this.dayKey(yesterday);
+            const yesterdayOmzet = this.transaksiList
+                .filter(t => this.dayKey(this.trxDate(t)) === yKey)
+                .reduce((s, t) => s + (t.total || 0), 0);
+
+            const delta = yesterdayOmzet > 0
+                ? ((omzet - yesterdayOmzet) / yesterdayOmzet) * 100
+                : (omzet > 0 ? 100 : 0);
+
+            return {
+                omzet: omzet,
+                labaKotor: labaKotor,
+                pengeluaran: pengeluaran,
+                laba: labaKotor - pengeluaran,
+                trxCount: today.length,
+                avg: today.length ? omzet / today.length : 0,
+                delta: delta,
+                yesterdayOmzet: yesterdayOmzet
+            };
+        },
+
+        get lowStockItems() {
+            return this.barangList
+                .filter(b => b.stok <= b.minStok)
+                .sort((a, b) => (a.stok - a.minStok) - (b.stok - b.minStok));
+        },
+
+        get totalUnitStok() {
+            return this.barangList.reduce((s, b) => s + (b.stok || 0), 0);
+        },
+
+        get totalNilaiStok() {
+            return this.barangList.reduce((s, b) => s + (b.stok || 0) * (b.hargaBeliPcs || 0), 0);
+        },
+
+        get totalPengeluaran() {
+            return this.pengeluaranList.reduce((s, e) => s + (e.nominal || 0), 0);
+        },
+
+        get filteredBarang() {
+            const q = this.searchQuery.trim().toLowerCase();
+            if (!q) return this.barangList;
+            return this.barangList.filter(b =>
+                String(b.nama).toLowerCase().includes(q) ||
+                String(b.kode).toLowerCase().includes(q) ||
+                String(b.rak).toLowerCase().includes(q)
+            );
+        },
+
+        get filteredBarangStok() {
+            let arr = this.barangList;
+            const q = this.barangQuery.trim().toLowerCase();
+            if (q) {
+                arr = arr.filter(b =>
+                    String(b.nama).toLowerCase().includes(q) ||
+                    String(b.kode).toLowerCase().includes(q) ||
+                    String(b.rak).toLowerCase().includes(q)
+                );
+            }
+            if (this.stockFilter === 'low') arr = arr.filter(b => b.stok <= b.minStok);
+            return arr;
+        },
+
+        get recentTrx() {
+            return [...this.transaksiList]
+                .sort((a, b) => this.trxDate(b) - this.trxDate(a))
+                .slice(0, 5);
+        },
+
+        get hasDemoData() {
+            return this.transaksiList.some(t => t.demo) || this.pengeluaranList.some(e => e.demo);
+        },
+
+        /* =====================================================
+           GRAFIK — DATA
+           ===================================================== */
+        get weeklySeries() {
+            const arr = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setHours(0, 0, 0, 0);
+                d.setDate(d.getDate() - i);
+                arr.push(d);
+            }
+            return arr.map(d => {
+                const key = this.dayKey(d);
+                const trx = this.transaksiList.filter(t => this.dayKey(this.trxDate(t)) === key);
+                return {
+                    key: key,
+                    label: d.toLocaleDateString('id-ID', { weekday: 'short' }),
+                    omzet: trx.reduce((s, t) => s + (t.total || 0), 0),
+                    laba: trx.reduce((s, t) => s + (t.laba || 0), 0)
+                };
+            });
+        },
+
+        get weeklyTotal() {
+            return this.weeklySeries.reduce((s, d) => s + d.omzet, 0);
+        },
+
+        get kategoriBreakdown() {
+            const map = { 'Produk ATK': 0, 'Layanan Cetak': 0, 'Cetak Foto': 0 };
+            const labels = { Produk: 'Produk ATK', Layanan: 'Layanan Cetak', Foto: 'Cetak Foto' };
+            this.transaksiList.forEach(t => {
+                (t.items || []).forEach(it => {
+                    const key = labels[this.itemKategori(it)] || 'Produk ATK';
+                    map[key] += (it.harga || 0) * (it.qty || 0);
+                });
+            });
+            const total = Object.values(map).reduce((s, v) => s + v, 0);
+            const colors = { 'Produk ATK': '#6366f1', 'Layanan Cetak': '#10b981', 'Cetak Foto': '#f59e0b' };
+            return Object.keys(map).map(label => ({
+                label: label,
+                value: map[label],
+                color: colors[label],
+                pct: total ? Math.round((map[label] / total) * 100) : 0
+            }));
+        },
+
+        get laporanStart() {
+            if (this.laporanPeriode === 'all') return 0;
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            d.setDate(d.getDate() - (parseInt(this.laporanPeriode, 10) - 1));
+            return d.getTime();
+        },
+
+        get laporanRangeLabel() {
+            if (this.laporanPeriode === 'all') return 'Semua transaksi';
+            return this.laporanPeriode + ' hari terakhir';
+        },
+
+        get laporanTrx() {
+            const start = this.laporanStart;
+            return this.transaksiList
+                .filter(t => this.trxDate(t).getTime() >= start)
+                .sort((a, b) => this.trxDate(b) - this.trxDate(a));
+        },
+
+        get laporanExp() {
+            const start = this.laporanStart;
+            return this.pengeluaranList
+                .filter(e => this.expDate(e).getTime() >= start)
+                .sort((a, b) => this.expDate(b) - this.expDate(a));
+        },
+
+        get laporanTotals() {
+            const trx = this.laporanTrx;
+            const omzet = trx.reduce((s, t) => s + (t.total || 0), 0);
+            const labaKotor = trx.reduce((s, t) => s + (t.laba || 0), 0);
+            const pengeluaran = this.laporanExp.reduce((s, e) => s + (e.nominal || 0), 0);
+            const labaBersih = labaKotor - pengeluaran;
+            return {
+                omzet: omzet,
+                labaKotor: labaKotor,
+                pengeluaran: pengeluaran,
+                labaBersih: labaBersih,
+                trxCount: trx.length,
+                margin: omzet ? (labaBersih / omzet) * 100 : 0
+            };
+        },
+
+        get laporanSeries() {
+            const days = this.laporanPeriode === '7' ? 7 : 30;
+            const arr = [];
+            for (let i = days - 1; i >= 0; i--) {
+                const d = new Date();
+                d.setHours(0, 0, 0, 0);
+                d.setDate(d.getDate() - i);
+                arr.push(d);
+            }
+            const start = arr[0].getTime();
+            const trx = this.transaksiList.filter(t => this.trxDate(t).getTime() >= start);
+            const exp = this.pengeluaranList.filter(e => this.expDate(e).getTime() >= start);
+            return arr.map(d => {
+                const key = this.dayKey(d);
+                const dayTrx = trx.filter(t => this.dayKey(this.trxDate(t)) === key);
+                const omzet = dayTrx.reduce((s, t) => s + (t.total || 0), 0);
+                const laba = dayTrx.reduce((s, t) => s + (t.laba || 0), 0);
+                const pengeluaran = exp.filter(e => this.dayKey(this.expDate(e)) === key)
+                    .reduce((s, e) => s + (e.nominal || 0), 0);
+                return {
+                    label: days <= 7
+                        ? d.toLocaleDateString('id-ID', { weekday: 'short' })
+                        : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }),
+                    omzet: omzet,
+                    laba: laba - pengeluaran,
+                    pengeluaran: pengeluaran
+                };
+            });
+        },
+
+        get expenseBreakdown() {
+            const colors = {
+                'Belanja Stok': '#6366f1',
+                'Operasional': '#f59e0b',
+                'Gaji': '#f43f5e',
+                'Listrik & Air': '#0ea5e9',
+                'Lainnya': '#8b5cf6'
+            };
+            const map = {};
+            this.laporanExp.forEach(e => {
+                const k = e.kategori || 'Operasional';
+                map[k] = (map[k] || 0) + (e.nominal || 0);
+            });
+            const total = Object.values(map).reduce((s, v) => s + v, 0);
+            return Object.keys(map)
+                .map(label => ({
+                    label: label,
+                    value: map[label],
+                    color: colors[label] || '#94a3b8',
+                    pct: total ? Math.round((map[label] / total) * 100) : 0
+                }))
+                .sort((a, b) => b.value - a.value);
+        },
+
+        /* =====================================================
+           GRAFIK — CHART.JS
+           ===================================================== */
+        cssVar(name) {
+            return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        },
+
+        hexA(hex, alpha) {
+            const h = String(hex).replace('#', '');
+            if (h.length !== 6) return 'rgba(99,102,241,' + alpha + ')';
+            const r = parseInt(h.substring(0, 2), 16);
+            const g = parseInt(h.substring(2, 4), 16);
+            const b = parseInt(h.substring(4, 6), 16);
+            return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+        },
+
+        mountChart(id, config) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            window.__hnfCharts = window.__hnfCharts || {};
+            if (window.__hnfCharts[id]) {
+                try { window.__hnfCharts[id].destroy(); } catch (e) { /* abaikan */ }
+            }
+            window.__hnfCharts[id] = new Chart(el, config);
+        },
+
+        chartTooltip(textColor, surface, gridColor) {
+            return {
+                backgroundColor: surface,
+                titleColor: textColor,
+                bodyColor: textColor,
+                borderColor: gridColor,
+                borderWidth: 1,
+                padding: 12,
+                cornerRadius: 10,
+                boxPadding: 4,
+                titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
+                bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12 }
+            };
+        },
+
+        renderCharts() {
+            if (typeof Chart === 'undefined' || !this.isLoggedIn) return;
+
+            const accent = this.cssVar('--primary') || '#6366f1';
+            const textColor = this.cssVar('--text-2') || '#475569';
+            const gridColor = this.cssVar('--chart-grid') || 'rgba(148,163,184,.2)';
+            const surface = this.cssVar('--surface') || '#ffffff';
+
+            Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+            Chart.defaults.font.size = 11;
+            Chart.defaults.color = textColor;
+
+            if (this.activeTab === 'dashboard') {
+                this.drawOmzetChart(accent, textColor, gridColor, surface);
+                this.drawKategoriChart(accent, textColor, gridColor, surface);
+            } else if (this.activeTab === 'laporan') {
+                this.drawCashflowChart(accent, textColor, gridColor, surface);
+                this.drawExpenseChart(accent, textColor, gridColor, surface);
+            }
+        },
+
+        drawOmzetChart(accent, textColor, gridColor, surface) {
+            const series = this.weeklySeries;
+            this.mountChart('omzetChart', {
+                type: 'line',
+                data: {
+                    labels: series.map(d => d.label),
+                    datasets: [
+                        {
+                            label: 'Omzet',
+                            data: series.map(d => d.omzet),
+                            borderColor: accent,
+                            backgroundColor: (context) => {
+                                const chart = context.chart;
+                                const area = chart.chartArea;
+                                if (!area) return this.hexA(accent, 0.12);
+                                const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                                g.addColorStop(0, this.hexA(accent, 0.32));
+                                g.addColorStop(1, this.hexA(accent, 0.01));
+                                return g;
+                            },
+                            fill: true,
+                            tension: 0.42,
+                            borderWidth: 2.6,
+                            pointRadius: 0,
+                            pointHoverRadius: 5,
+                            pointHoverBackgroundColor: accent,
+                            pointHoverBorderColor: surface,
+                            pointHoverBorderWidth: 2
+                        },
+                        {
+                            label: 'Laba Kotor',
+                            data: series.map(d => d.laba),
+                            borderColor: '#10b981',
+                            borderDash: [5, 4],
+                            fill: false,
+                            tension: 0.42,
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            pointHoverRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            align: 'end',
+                            labels: {
+                                color: textColor,
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                boxWidth: 7,
+                                boxHeight: 7,
+                                padding: 16,
+                                font: { size: 11, weight: '600' }
+                            }
+                        },
+                        tooltip: {
+                            ...this.chartTooltip(textColor, surface, gridColor),
+                            callbacks: {
+                                label: (ctx) => ' ' + ctx.dataset.label + ': Rp ' + this.formatRupiah(ctx.parsed.y)
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { color: textColor, font: { size: 11, weight: '600' } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: gridColor },
+                            border: { display: false },
+                            ticks: {
+                                color: textColor,
+                                maxTicksLimit: 5,
+                                callback: (v) => this.formatCompact(v)
+                            }
+                        }
+                    }
+                }
+            });
+        },
+
+        drawKategoriChart(accent, textColor, gridColor, surface) {
+            const data = this.kategoriBreakdown;
+            const total = data.reduce((s, d) => s + d.value, 0);
+
+            this.mountChart('kategoriChart', {
+                type: 'doughnut',
+                data: {
+                    labels: data.map(d => d.label),
+                    datasets: [{
+                        data: data.map(d => d.value),
+                        backgroundColor: data.map(d => d.color),
+                        borderWidth: 0,
+                        hoverOffset: 6,
+                        spacing: 2,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            ...this.chartTooltip(textColor, surface, gridColor),
+                            callbacks: {
+                                label: (ctx) => {
+                                    const val = ctx.parsed;
+                                    const pct = total ? Math.round((val / total) * 100) : 0;
+                                    return ' Rp ' + this.formatRupiah(val) + ' (' + pct + '%)';
+                                }
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    id: 'hnfKategoriCenter',
+                    afterDraw: (chart) => {
+                        const area = chart.chartArea;
+                        if (!area) return;
+                        const x = (area.left + area.right) / 2;
+                        const y = (area.top + area.bottom) / 2;
+                        const ctx = chart.ctx;
+                        ctx.save();
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillStyle = textColor;
+                        ctx.font = "600 10px 'Plus Jakarta Sans', sans-serif";
+                        ctx.fillText('TOTAL OMZET', x, y - 12);
+                        ctx.fillStyle = accent;
+                        ctx.font = "800 17px 'Plus Jakarta Sans', sans-serif";
+                        ctx.fillText('Rp ' + this.formatCompact(total), x, y + 8);
+                        ctx.restore();
+                    }
+                }]
+            });
+        },
+
+        drawCashflowChart(accent, textColor, gridColor, surface) {
+            const series = this.laporanSeries;
+            this.mountChart('cashflowChart', {
+                type: 'bar',
+                data: {
+                    labels: series.map(d => d.label),
+                    datasets: [
+                        {
+                            type: 'bar',
+                            label: 'Omzet',
+                            data: series.map(d => d.omzet),
+                            backgroundColor: this.hexA(accent, 0.85),
+                            hoverBackgroundColor: accent,
+                            borderRadius: 6,
+                            maxBarThickness: 18
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Pengeluaran',
+                            data: series.map(d => d.pengeluaran),
+                            backgroundColor: 'rgba(244,63,94,.75)',
+                            hoverBackgroundColor: '#f43f5e',
+                            borderRadius: 6,
+                            maxBarThickness: 18
+                        },
+                        {
+                            type: 'line',
+                            label: 'Laba Bersih',
+                            data: series.map(d => d.laba),
+                            borderColor: '#10b981',
+                            backgroundColor: '#10b981',
+                            tension: 0.4,
+                            borderWidth: 2.4,
+                            pointRadius: 0,
+                            pointHoverRadius: 4,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            align: 'end',
+                            labels: {
+                                color: textColor,
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                boxWidth: 7,
+                                boxHeight: 7,
+                                padding: 14,
+                                font: { size: 11, weight: '600' }
+                            }
+                        },
+                        tooltip: {
+                            ...this.chartTooltip(textColor, surface, gridColor),
+                            callbacks: {
+                                label: (ctx) => ' ' + ctx.dataset.label + ': Rp ' + this.formatRupiah(ctx.parsed.y)
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: {
+                                color: textColor,
+                                maxTicksLimit: 8,
+                                maxRotation: 0,
+                                font: { size: 10, weight: '600' }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: gridColor },
+                            border: { display: false },
+                            ticks: {
+                                color: textColor,
+                                maxTicksLimit: 5,
+                                callback: (v) => this.formatCompact(v)
+                            }
+                        }
+                    }
+                }
+            });
+        },
+
+        drawExpenseChart(accent, textColor, gridColor, surface) {
+            const data = this.expenseBreakdown;
+            const total = data.reduce((s, d) => s + d.value, 0);
+
+            this.mountChart('expenseChart', {
+                type: 'doughnut',
+                data: {
+                    labels: data.length ? data.map(d => d.label) : ['Belum ada'],
+                    datasets: [{
+                        data: data.length ? data.map(d => d.value) : [1],
+                        backgroundColor: data.length ? data.map(d => d.color) : ['#e2e8f0'],
+                        borderWidth: 0,
+                        hoverOffset: 6,
+                        spacing: 2,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            ...this.chartTooltip(textColor, surface, gridColor),
+                            callbacks: {
+                                label: (ctx) => {
+                                    if (!data.length) return ' Belum ada pengeluaran';
+                                    const val = ctx.parsed;
+                                    const pct = total ? Math.round((val / total) * 100) : 0;
+                                    return ' Rp ' + this.formatRupiah(val) + ' (' + pct + '%)';
+                                }
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    id: 'hnfExpenseCenter',
+                    afterDraw: (chart) => {
+                        const area = chart.chartArea;
+                        if (!area) return;
+                        const x = (area.left + area.right) / 2;
+                        const y = (area.top + area.bottom) / 2;
+                        const ctx = chart.ctx;
+                        ctx.save();
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillStyle = textColor;
+                        ctx.font = "600 10px 'Plus Jakarta Sans', sans-serif";
+                        ctx.fillText('TOTAL BIAYA', x, y - 12);
+                        ctx.fillStyle = '#f43f5e';
+                        ctx.font = "800 16px 'Plus Jakarta Sans', sans-serif";
+                        ctx.fillText('Rp ' + this.formatCompact(total), x, y + 8);
+                        ctx.restore();
+                    }
+                }]
+            });
+        },
+
+        /* =====================================================
+           PERSISTENSI
+           ===================================================== */
+        persistBarang() { localStorage.setItem(HNF.barang, JSON.stringify(this.barangList)); },
+        persistTrx() { localStorage.setItem(HNF.trx, JSON.stringify(this.transaksiList)); },
+        persistExp() { localStorage.setItem(HNF.exp, JSON.stringify(this.pengeluaranList)); },
+
+        /* =====================================================
+           KASIR / POS
+           ===================================================== */
+        get cartTotal() {
+            return this.cart.reduce((s, c) => s + (c.harga * c.qty), 0);
+        },
+
+        get cartCount() {
+            return this.cart.reduce((s, c) => s + c.qty, 0);
+        },
+
+        get kembalian() {
+            return (Number(this.bayar) || 0) - this.cartTotal;
+        },
+
+        addToCart(item, satuan) {
+            const isPack = satuan === 'pack';
+            const harga = isPack ? item.hargaJualPack : item.hargaJualPcs;
+            if (!harga || harga <= 0) {
+                this.notify('Harga jual belum diatur untuk barang ini', 'error');
+                return;
+            }
+            const per = isPack ? (item.isiPack || 1) : 1;
+            const reserved = this.cart
+                .filter(c => c.id === item.id)
+                .reduce((s, c) => s + (c.qtyPcsPotong || 0) * c.qty, 0);
+
+            if (reserved + per > item.stok) {
+                this.notify('Stok tidak mencukupi', 'error');
+                return;
+            }
+
+            const lineId = item.id + '-' + satuan;
+            const existing = this.cart.find(c => c.lineId === lineId);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                this.cart.push({
+                    lineId: lineId,
+                    id: item.id,
+                    nama: item.nama + (isPack ? ' (Pack)' : ''),
+                    harga: harga,
+                    qty: 1,
+                    satuan: isPack ? 'pack' : 'pcs',
+                    modal: (item.hargaBeliPcs || 0) * per,
+                    kategori: 'Produk',
+                    qtyPcsPotong: per
+                });
+            }
+        },
+
+        ubahQty(index, delta) {
+            const item = this.cart[index];
+            if (!item) return;
+            if (delta > 0) {
+                const barang = this.barangList.find(b => b.id === item.id);
+                if (barang) {
+                    const reserved = this.cart.reduce((s, c) =>
+                        s + (c.id === item.id ? (c.qtyPcsPotong || 0) * c.qty : 0), 0);
+                    if (reserved + (item.qtyPcsPotong || 0) > barang.stok) {
+                        this.notify('Melebihi stok tersedia', 'error');
+                        return;
+                    }
+                }
+            }
+            item.qty += delta;
+            if (item.qty <= 0) this.cart.splice(index, 1);
+        },
+
+        removeFromCart(index) {
+            this.cart.splice(index, 1);
+        },
+
+        openJasaModal(jenis) {
+            const map = {
+                fc1: ['Fotocopy 1 Muka', this.tarifs.fc1],
+                fc2: ['Fotocopy 2 Muka', this.tarifs.fc2],
+                bw: ['Cetak Dokumen B/W', this.tarifs.bw],
+                warna: ['Cetak Dokumen Warna', this.tarifs.warna]
+            };
+            const data = map[jenis] || map.fc1;
+            this.jasaForm = { jenis: jenis, nama: data[0], harga: data[1], qty: 1 };
+            this.showJasaModal = true;
+        },
+
+        confirmJasa() {
+            const qty = Math.max(1, parseInt(this.jasaForm.qty, 10) || 1);
+            this.cart.push({
+                lineId: 'jasa-' + Date.now(),
+                id: 'jasa_' + Date.now(),
+                nama: this.jasaForm.nama,
+                harga: this.jasaForm.harga,
+                qty: qty,
+                satuan: 'lbr',
+                modal: 0,
+                kategori: 'Layanan',
+                qtyPcsPotong: 0
+            });
+            this.showJasaModal = false;
+        },
+
+        openFotoModal() {
+            this.fotoQty = 1;
+            this.showFotoModal = true;
+        },
+
+        addFotoToCart() {
+            const qty = Math.max(1, parseInt(this.fotoQty, 10) || 1);
+            const harga = this.fotoTarifList[this.fotoUkuran] || 0;
+            if (harga <= 0) {
+                this.notify('Tarif foto belum diatur', 'error');
+                return;
+            }
+            this.cart.push({
+                lineId: 'foto-' + Date.now(),
+                id: 'foto_' + Date.now(),
+                nama: 'Cetak Foto ' + String(this.fotoUkuran).toUpperCase(),
+                harga: harga,
+                qty: qty,
+                satuan: 'lbr',
+                modal: 0,
+                kategori: 'Foto',
+                qtyPcsPotong: 0
+            });
+            this.showFotoModal = false;
+        },
+
+        prosesTransaksi() {
+            if (!this.cart.length) return;
+            const total = this.cartTotal;
+            const dibayar = Number(this.bayar) || 0;
+            if (dibayar < total) {
+                this.notify('Uang diterima belum mencukupi', 'error');
+                return;
+            }
+
+            const now = new Date();
+            this.cart.forEach(c => {
+                if (c.qtyPcsPotong > 0) {
+                    const barang = this.barangList.find(b => b.id === c.id);
+                    if (barang) barang.stok = Math.max(0, barang.stok - (c.qty * c.qtyPcsPotong));
+                }
+            });
+
+            const items = this.cart.map(c => ({ ...c }));
+            const laba = items.reduce((s, c) => s + ((c.harga - c.modal) * c.qty), 0);
+
+            const trx = {
+                id: 'TRX-' + now.getTime(),
+                ts: now.getTime(),
+                waktu: now.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+                kasir: this.currentUserName,
+                items: items,
+                total: total,
+                bayar: dibayar,
+                kembalian: dibayar - total,
+                laba: laba,
+                ringkasan: items.map(c => c.qty + 'x ' + c.nama).join(', ')
+            };
+
+            this.lastTrx = trx;
+            this.transaksiList.unshift(trx);
+            this.persistBarang();
+            this.persistTrx();
+
+            this.cart = [];
+            this.bayar = 0;
+            this.showSuccess = true;
+            this.notify('Transaksi berhasil disimpan');
+            this.$nextTick(() => this.renderCharts());
+        },
+
+        /* =====================================================
+           BARANG
+           ===================================================== */
+        openBarangModal() {
+            this.isEditBarang = false;
+            this.barangForm = {
+                id: null, kode: '', nama: '', rak: '', stok: 0, minStok: 5,
+                hargaBeliPcs: 0, hargaJualPcs: 0, hargaJualPack: 0, isiPack: 1
+            };
+            this.showBarangModal = true;
+        },
+
+        editBarang(item) {
+            this.isEditBarang = true;
+            this.barangForm = { ...item };
+            this.showBarangModal = true;
+        },
+
+        saveBarang() {
+            const f = this.barangForm;
+            if (!String(f.nama || '').trim()) {
+                this.notify('Nama barang wajib diisi', 'error');
+                return;
+            }
+            const data = {
+                id: f.id != null ? f.id : Date.now(),
+                kode: String(f.kode || '').trim() || 'BRG' + String(Date.now()).slice(-6),
+                nama: String(f.nama).trim(),
+                rak: String(f.rak || '-').trim(),
+                stok: Math.max(0, Number(f.stok) || 0),
+                minStok: Math.max(0, Number(f.minStok) || 0),
+                hargaBeliPcs: Math.max(0, Number(f.hargaBeliPcs) || 0),
+                hargaJualPcs: Math.max(0, Number(f.hargaJualPcs) || 0),
+                hargaJualPack: Math.max(0, Number(f.hargaJualPack) || 0),
+                isiPack: Math.max(1, Number(f.isiPack) || 1)
+            };
+
+            if (this.isEditBarang) {
+                const index = this.barangList.findIndex(b => b.id === data.id);
+                if (index > -1) this.barangList[index] = data;
+            } else {
+                data.id = Date.now();
+                this.barangList.push(data);
+            }
+
+            this.persistBarang();
+            this.showBarangModal = false;
+            this.notify(this.isEditBarang ? 'Barang berhasil diperbarui' : 'Barang baru ditambahkan');
+        },
+
+        hapusBarang(id) {
+            const barang = this.barangList.find(b => b.id === id);
+            this.askConfirm('Hapus barang?', '"' + (barang ? barang.nama : '') + '" akan dihapus dari daftar stok. Riwayat transaksi tetap tersimpan.', () => {
+                this.barangList = this.barangList.filter(b => b.id !== id);
+                this.cart = this.cart.filter(c => c.id !== id);
+                this.persistBarang();
+                this.notify('Barang dihapus', 'info');
+            });
+        },
+
+        /* =====================================================
+           TARIF JASA
+           ===================================================== */
+        saveTarif() {
+            localStorage.setItem(HNF.tarifs, JSON.stringify(this.tarifs));
+            localStorage.setItem(HNF.foto, JSON.stringify(this.fotoTarifList));
+            this.notify('Tarif jasa berhasil diperbarui');
+        },
+
+        /* =====================================================
+           PENGELUARAN
+           ===================================================== */
+        tambahPengeluaran() {
+            const ket = String(this.expForm.ket || '').trim();
+            const nominal = Math.max(0, Number(this.expForm.nominal) || 0);
+            if (!ket || nominal <= 0) {
+                this.notify('Isi keterangan dan nominal dengan benar', 'error');
+                return;
+            }
+            const now = new Date();
+            this.pengeluaranList.unshift({
+                id: 'EXP-' + now.getTime(),
+                ts: now.getTime(),
+                waktu: now.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+                ket: ket,
+                nominal: nominal,
+                kategori: this.expForm.kategori || 'Operasional'
+            });
+            this.persistExp();
+            this.expForm.ket = '';
+            this.expForm.nominal = '';
+            this.notify('Pengeluaran dicatat');
+        },
+
+        hapusPengeluaran(id) {
+            this.askConfirm('Hapus pengeluaran?', 'Catatan pengeluaran ini akan dihapus permanen.', () => {
+                this.pengeluaranList = this.pengeluaranList.filter(e => e.id !== id);
+                this.persistExp();
+                this.notify('Pengeluaran dihapus', 'info');
+            });
+        },
+
+        /* =====================================================
+           LAPORAN & CETAK
+           ===================================================== */
+        exportCSV() {
+            const rows = [['ID', 'Waktu', 'Kasir', 'Ringkasan', 'Total', 'Laba']];
+            this.laporanTrx.forEach(t => {
+                rows.push([t.id, t.waktu, t.kasir, t.ringkasan || '', t.total, t.laba || 0]);
+            });
+            const csv = rows.map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'laporan-toko-hnf-' + this.dayKey(new Date()) + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            this.notify('Laporan CSV diunduh');
+        },
+
+        cetakStruk() {
+            document.body.setAttribute('data-print', 'receipt');
+            setTimeout(() => window.print(), 120);
+        },
+
+        printLaporan() {
+            document.body.setAttribute('data-print', 'report');
+            setTimeout(() => window.print(), 150);
+        },
+
+        /* =====================================================
+           PROFIL & KELOLA PENGGUNA
+           ===================================================== */
+        persistUsers() {
+            localStorage.setItem(HNF.users, JSON.stringify(this.users));
+        },
+
+        validPin(pin) {
+            return /^\d{3,6}$/.test(String(pin || ''));
+        },
+
+        openProfileModal() {
+            if (!this.currentUser) return;
+            this.profileForm = { nama: this.currentUser.nama, pin: '', pin2: '' };
+            this.showProfileModal = true;
+            this.profileMenu = false;
+            this.mobileProfileOpen = false;
+        },
+
+        saveProfile() {
+            if (!this.currentUser) return;
+            const nama = String(this.profileForm.nama || '').trim();
+            const pin = String(this.profileForm.pin || '').trim();
+            const pin2 = String(this.profileForm.pin2 || '').trim();
+
+            if (!nama) {
+                this.notify('Nama profil wajib diisi', 'error');
+                return;
+            }
+            if (pin && !this.validPin(pin)) {
+                this.notify('PIN harus 3–6 digit angka', 'error');
+                return;
+            }
+            if (pin && pin !== pin2) {
+                this.notify('Konfirmasi PIN belum sama', 'error');
+                return;
+            }
+
+            const user = this.users.find(u => u.id === this.currentUserId);
+            if (!user) {
+                this.notify('Akun tidak ditemukan', 'error');
+                return;
+            }
+            if (pin && this.users.some(u => u.id !== user.id && u.role === user.role && String(u.pin) === pin)) {
+                this.notify('PIN sudah dipakai pengguna lain dengan role sama', 'error');
+                return;
+            }
+
+            user.nama = nama;
+            if (pin) user.pin = pin;
+            this.currentUser = this.toSessionUser(user);
+            this.persistUsers();
+            this.showProfileModal = false;
+            this.notify('Profil berhasil diperbarui');
+        },
+
+        openUserModal() {
+            this.isEditUser = false;
+            this.userForm = { id: null, nama: '', role: 'kasir', pin: '', aktif: true };
+            this.showUserModal = true;
+        },
+
+        editUser(user) {
+            this.isEditUser = true;
+            this.userForm = {
+                id: user.id,
+                nama: user.nama,
+                role: user.role,
+                pin: '',
+                aktif: user.aktif !== false
+            };
+            this.showUserModal = true;
+        },
+
+        saveUser() {
+            const f = this.userForm;
+            const nama = String(f.nama || '').trim();
+            const pin = String(f.pin || '').trim();
+
+            if (!nama) {
+                this.notify('Nama pengguna wajib diisi', 'error');
+                return;
+            }
+            if (!this.isEditUser && !pin) {
+                this.notify('PIN wajib diisi untuk pengguna baru', 'error');
+                return;
+            }
+            if (pin && !this.validPin(pin)) {
+                this.notify('PIN harus 3–6 digit angka', 'error');
+                return;
+            }
+            if (pin && this.users.some(u => u.id !== f.id && u.role === f.role && String(u.pin) === pin)) {
+                this.notify('PIN sudah dipakai pengguna lain dengan role sama', 'error');
+                return;
+            }
+
+            const nextActiveAdmins = this.users.filter(u => {
+                if (u.id === f.id) return f.aktif && f.role === 'admin';
+                return u.aktif && u.role === 'admin';
+            }).length;
+            if (nextActiveAdmins < 1) {
+                this.notify('Minimal harus ada satu admin aktif', 'error');
+                return;
+            }
+
+            if (f.id === this.currentUserId && !f.aktif) {
+                this.notify('Anda tidak dapat menonaktifkan akun sendiri', 'error');
+                return;
+            }
+
+            if (this.isEditUser) {
+                const user = this.users.find(u => u.id === f.id);
+                if (!user) {
+                    this.notify('Pengguna tidak ditemukan', 'error');
+                    return;
+                }
+                user.nama = nama;
+                user.role = f.role === 'admin' ? 'admin' : 'kasir';
+                user.aktif = !!f.aktif;
+                if (pin) user.pin = pin;
+
+                if (user.id === this.currentUserId) {
+                    this.currentUser = this.toSessionUser(user);
+                    sessionStorage.setItem(HNF.session, JSON.stringify({ userId: user.id, role: user.role }));
+                    if (this.activeTab === 'users' && user.role !== 'admin') {
+                        this.go('dashboard');
+                    }
+                }
+            } else {
+                const user = {
+                    id: 'user-' + Date.now(),
+                    nama: nama,
+                    role: f.role === 'admin' ? 'admin' : 'kasir',
+                    pin: pin,
+                    aktif: f.aktif !== false,
+                    createdAt: Date.now()
+                };
+                this.users.push(user);
+            }
+
+            this.persistUsers();
+            this.showUserModal = false;
+            this.notify(this.isEditUser ? 'Pengguna berhasil diperbarui' : 'Pengguna baru ditambahkan');
+        },
+
+        hapusUser(id) {
+            const user = this.users.find(u => u.id === id);
+            if (!user) return;
+            if (id === this.currentUserId) {
+                this.notify('Anda tidak dapat menghapus akun sendiri', 'error');
+                return;
+            }
+            if (user.role === 'admin' && user.aktif && this.adminCount <= 1) {
+                this.notify('Minimal harus ada satu admin aktif', 'error');
+                return;
+            }
+
+            this.askConfirm('Hapus pengguna?', '"' + user.nama + '" akan dihapus dan tidak bisa masuk lagi ke aplikasi.', () => {
+                this.users = this.users.filter(u => u.id !== id);
+                this.persistUsers();
+                this.notify('Pengguna dihapus', 'info');
+            });
+        },
+
+        formatTanggal(ts) {
+            if (!ts) return '-';
+            return new Date(ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        },
+
+        /* =====================================================
+           PENGATURAN & DATA
+           ===================================================== */
+        saveSettings() {
+            localStorage.setItem(HNF.settings, JSON.stringify({
+                storeName: this.storeName,
+                storeAddress: this.storeAddress,
+                storePhone: this.storePhone,
+                storeFooter: this.storeFooter
+            }));
+            this.notify('Pengaturan toko disimpan');
+        },
+
+        hapusDataDemo() {
+            this.askConfirm('Hapus data contoh?', 'Transaksi dan pengeluaran contoh akan dihapus. Data asli Anda tidak tersentuh.', () => {
+                this.transaksiList = this.transaksiList.filter(t => !t.demo);
+                this.pengeluaranList = this.pengeluaranList.filter(e => !e.demo);
+                this.persistTrx();
+                this.persistExp();
+                this.notify('Data contoh dihapus', 'info');
+                this.$nextTick(() => this.renderCharts());
+            });
+        },
+
+        resetSemua() {
+            this.askConfirm('Reset seluruh data?', 'Semua transaksi dan pengeluaran dihapus, stok dikembalikan ke daftar awal, dan pengaturan toko direset. Data contoh tidak akan dibuat ulang. Tindakan ini tidak bisa dibatalkan.', () => {
+                [HNF.trx, HNF.exp, HNF.settings, HNF.barang, HNF.tarifs, HNF.foto].forEach(k => localStorage.removeItem(k));
+                localStorage.setItem(HNF.barang, JSON.stringify(defaultBarang));
+                localStorage.setItem(HNF.seeded, '1');
+                location.reload();
+            });
+        }
+    };
+}

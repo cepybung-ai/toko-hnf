@@ -1,0 +1,9 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Temporary test files
+_test_login.html
+_measure*.html
+_mobile_view.html
