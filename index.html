@@ -523,8 +523,42 @@
                                 </div>
 
                                 <div class="cart-total">
-                                    <div class="flex justify-between items-center">
-                                        <span class="text-sm text-muted font-semibold">Total tagihan</span>
+                                    <div class="discount-panel" x-show="fiturDiskon && cart.length > 0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="discount-label"><i class="fas fa-tags"></i> Potongan harga</span>
+                                            <div class="segmented">
+                                                <button type="button" class="seg-btn" :class="{ active: diskonTipe === 'persen' }" @click="setDiskonTipe('persen')" title="Diskon persen">%</button>
+                                                <button type="button" class="seg-btn" :class="{ active: diskonTipe === 'nominal' }" @click="setDiskonTipe('nominal')" title="Diskon nominal">Rp</button>
+                                            </div>
+                                        </div>
+
+                                        <div class="discount-input percent mt-2" x-show="diskonTipe === 'persen'">
+                                            <input type="text" class="input" inputmode="numeric" autocomplete="off"
+                                                   :value="diskonNilai ? diskonNilai : ''" placeholder="0"
+                                                   @input="aturDiskonPersen($event)">
+                                            <span class="discount-suffix">%</span>
+                                        </div>
+                                        <div class="discount-input nominal mt-2" x-show="diskonTipe === 'nominal'">
+                                            <span class="discount-prefix">Rp</span>
+                                            <input type="text" class="input" inputmode="numeric" autocomplete="off"
+                                                   :value="diskonNilai ? formatRupiah(diskonNilai) : ''" placeholder="0"
+                                                   @focus="$event.target.select()"
+                                                   @input="formatRupiahInput($event, null, 'diskonNilai')">
+                                        </div>
+
+                                        <div class="discount-applied" x-show="diskonNominal > 0">
+                                            <span><i class="fas fa-circle-check"></i> Hemat Rp <span x-text="formatRupiah(diskonNominal)"></span></span>
+                                            <span x-show="diskonTipe === 'persen'" x-text="'(' + (Number(diskonNilai) || 0) + '%)'"></span>
+                                        </div>
+                                    </div>
+
+                                    <div class="cart-total-row" x-show="diskonNominal > 0">
+                                        <span class="text-sm text-muted font-semibold">Subtotal</span>
+                                        <span class="text-sm font-bold">Rp <span x-text="formatRupiah(cartSubtotal)"></span></span>
+                                    </div>
+
+                                    <div class="flex justify-between items-center" :class="diskonNominal > 0 ? 'mt-1' : ''">
+                                        <span class="text-sm text-muted font-semibold" x-text="diskonNominal > 0 ? 'Total setelah potongan' : 'Total tagihan'"></span>
                                         <span class="text-2xl font-extrabold">Rp <span x-text="formatRupiah(cartTotal)"></span></span>
                                     </div>
 
@@ -1002,6 +1036,7 @@
                                             <th>Kasir</th>
                                             <th>Detail Item</th>
                                             <th>Laba</th>
+                                            <th style="text-align:right">Potongan</th>
                                             <th style="text-align:right">Total</th>
                                         </tr>
                                     </thead>
@@ -1012,6 +1047,10 @@
                                                 <td><span class="badge badge-neutral capitalize" x-text="t.kasir"></span></td>
                                                 <td class="text-xs" style="min-width:200px" x-text="t.ringkasan"></td>
                                                 <td class="text-success font-semibold whitespace-nowrap">Rp <span x-text="formatRupiah(t.laba)"></span></td>
+                                                <td style="text-align:right" class="text-xs whitespace-nowrap">
+                                                    <span class="text-discount font-semibold" x-show="t.diskon > 0">− Rp <span x-text="formatRupiah(t.diskon)"></span><span x-text="diskonTrxLabel(t)"></span></span>
+                                                    <span class="text-muted" x-show="!(t.diskon > 0)">−</span>
+                                                </td>
                                                 <td style="text-align:right" class="font-bold text-main whitespace-nowrap">Rp <span x-text="formatRupiah(t.total)"></span></td>
                                             </tr>
                                         </template>
@@ -1174,6 +1213,34 @@
                             </div>
 
                             <div class="space-y-5">
+                                <!-- Fitur Kasir -->
+                                <div class="card card-pad animate-in">
+                                    <div class="card-head">
+                                        <div>
+                                            <h3 class="card-title"><i class="fas fa-sliders"></i> Fitur Kasir</h3>
+                                            <p class="card-sub">Aktifkan atau nonaktifkan fitur saat transaksi</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="feature-row">
+                                        <div class="item-icon primary"><i class="fas fa-tags"></i></div>
+                                        <div class="flex-1 min-w-0">
+                                            <div class="text-sm font-semibold">Potongan Harga</div>
+                                            <div class="text-xs text-muted">Beri diskon persen atau nominal pada total belanja di kasir.</div>
+                                        </div>
+                                        <button type="button" class="switch-btn" @click="toggleFiturDiskon()" role="switch"
+                                                :aria-checked="fiturDiskon ? 'true' : 'false'"
+                                                :title="fiturDiskon ? 'Nonaktifkan potongan harga' : 'Aktifkan potongan harga'">
+                                            <span class="switch-track" :class="{ on: fiturDiskon }"><span class="switch-knob"></span></span>
+                                        </button>
+                                    </div>
+
+                                    <div class="feature-status" :class="fiturDiskon ? 'on' : 'off'">
+                                        <i class="fas" :class="fiturDiskon ? 'fa-circle-check' : 'fa-circle-xmark'"></i>
+                                        <span x-text="fiturDiskon ? 'Aktif — input potongan tampil di halaman kasir.' : 'Nonaktif — fitur potongan disembunyikan dari halaman kasir.'"></span>
+                                    </div>
+                                </div>
+
                                 <!-- Tampilan -->
                                 <div class="card card-pad animate-in">
                                     <div class="card-head">
@@ -1350,6 +1417,8 @@
                     </div>
                 </template>
                 <div class="rc-dash"></div>
+                <div class="rc-line" x-show="lastTrx.diskon > 0"><span>SUBTOTAL</span><span>Rp <span x-text="formatRupiah(lastTrx.subtotal)"></span></span></div>
+                <div class="rc-line" x-show="lastTrx.diskon > 0"><span x-text="'POTONGAN' + diskonTrxLabel(lastTrx)"></span><span>− Rp <span x-text="formatRupiah(lastTrx.diskon)"></span></span></div>
                 <div class="rc-line rc-bold"><span>TOTAL</span><span>Rp <span x-text="formatRupiah(lastTrx.total)"></span></span></div>
                 <div class="rc-line"><span>BAYAR</span><span>Rp <span x-text="formatRupiah(lastTrx.bayar)"></span></span></div>
                 <div class="rc-line"><span>KEMBALI</span><span>Rp <span x-text="formatRupiah(lastTrx.kembalian)"></span></span></div>
@@ -1376,6 +1445,7 @@
             <table class="rp-summary">
                 <tbody>
                     <tr><td>Total Omzet</td><td>Rp <span x-text="formatRupiah(laporanTotals.omzet)"></span></td></tr>
+                    <tr x-show="laporanTotals.diskon > 0"><td>Total Potongan</td><td>Rp <span x-text="formatRupiah(laporanTotals.diskon)"></span></td></tr>
                     <tr><td>Laba Kotor</td><td>Rp <span x-text="formatRupiah(laporanTotals.labaKotor)"></span></td></tr>
                     <tr><td>Pengeluaran</td><td>Rp <span x-text="formatRupiah(laporanTotals.pengeluaran)"></span></td></tr>
                     <tr><td><strong>Laba Bersih</strong></td><td>Rp <span x-text="formatRupiah(laporanTotals.labaBersih)"></span></td></tr>
@@ -1386,7 +1456,7 @@
             <h2>Riwayat Transaksi</h2>
             <table>
                 <thead>
-                    <tr><th>Waktu</th><th>Kasir</th><th>Ringkasan</th><th style="text-align:right">Total</th></tr>
+                    <tr><th>Waktu</th><th>Kasir</th><th>Ringkasan</th><th style="text-align:right">Potongan</th><th style="text-align:right">Total</th></tr>
                 </thead>
                 <tbody>
                     <template x-for="t in laporanTrx" :key="t.id">
@@ -1394,6 +1464,10 @@
                             <td x-text="t.waktu"></td>
                             <td x-text="t.kasir"></td>
                             <td x-text="t.ringkasan"></td>
+                            <td style="text-align:right;white-space:nowrap">
+                                <span x-show="t.diskon > 0">− Rp <span x-text="formatRupiah(t.diskon)"></span><span x-text="diskonTrxLabel(t)"></span></span>
+                                <span x-show="!(t.diskon > 0)">−</span>
+                            </td>
                             <td style="text-align:right;white-space:nowrap">Rp <span x-text="formatRupiah(t.total)"></span></td>
                         </tr>
                     </template>
@@ -1572,6 +1646,10 @@
                 <div class="success-icon"><i class="fas fa-check"></i></div>
                 <h3 class="modal-title">Transaksi Berhasil</h3>
                 <p class="card-sub" x-text="lastTrx.waktu + ' • ' + lastTrx.kasir"></p>
+
+                <div class="success-discount" x-show="lastTrx.diskon > 0">
+                    <i class="fas fa-tags"></i> Potongan <span x-text="'− Rp ' + formatRupiah(lastTrx.diskon) + diskonTrxLabel(lastTrx)"></span>
+                </div>
 
                 <div class="pay-summary">
                     <div class="pay-box">

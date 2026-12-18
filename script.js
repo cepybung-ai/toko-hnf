@@ -72,6 +72,9 @@ function tokoApp() {
         /* ---------- POS ---------- */
         cart: [],
         bayar: 0,
+        fiturDiskon: true,
+        diskonTipe: 'persen',
+        diskonNilai: 0,
         searchQuery: '',
         barangQuery: '',
         stockFilter: 'all',
@@ -92,7 +95,7 @@ function tokoApp() {
         confirmDialog: { open: false, title: '', message: '' },
         toast: { show: false, message: '', type: 'success' },
         expForm: { ket: '', nominal: '', kategori: 'Operasional' },
-        lastTrx: { waktu: '', kasir: '', items: [], total: 0, bayar: 0, kembalian: 0 },
+        lastTrx: { waktu: '', kasir: '', items: [], subtotal: 0, diskon: 0, diskonTipe: null, diskonNilai: 0, total: 0, bayar: 0, kembalian: 0 },
 
         /* =====================================================
            INISIALISASI
@@ -154,6 +157,7 @@ function tokoApp() {
                 this.storeAddress = settings.storeAddress ?? this.storeAddress;
                 this.storePhone = settings.storePhone ?? this.storePhone;
                 this.storeFooter = settings.storeFooter ?? this.storeFooter;
+                this.fiturDiskon = settings.fiturDiskon !== false;
             }
 
             const users = this.loadJSON(HNF.users, null);
@@ -283,10 +287,17 @@ function tokoApp() {
                 ...it,
                 kategori: it.kategori || this.inferKategori(it)
             }));
+            const total = typeof t.total === 'number' ? t.total : 0;
+            const diskon = typeof t.diskon === 'number' ? t.diskon : 0;
             return {
                 ...t,
                 ts: t.ts || this.parseWaktu(t.waktu),
                 items: items,
+                subtotal: typeof t.subtotal === 'number' ? t.subtotal : total + diskon,
+                diskon: diskon,
+                diskonTipe: t.diskonTipe || null,
+                diskonNilai: typeof t.diskonNilai === 'number' ? t.diskonNilai : diskon,
+                total: total,
                 laba: typeof t.laba === 'number' ? t.laba : 0
             };
         },
@@ -730,11 +741,13 @@ function tokoApp() {
         get laporanTotals() {
             const trx = this.laporanTrx;
             const omzet = trx.reduce((s, t) => s + (t.total || 0), 0);
+            const diskon = trx.reduce((s, t) => s + (t.diskon || 0), 0);
             const labaKotor = trx.reduce((s, t) => s + (t.laba || 0), 0);
             const pengeluaran = this.laporanExp.reduce((s, e) => s + (e.nominal || 0), 0);
             const labaBersih = labaKotor - pengeluaran;
             return {
                 omzet: omzet,
+                diskon: diskon,
                 labaKotor: labaKotor,
                 pengeluaran: pengeluaran,
                 labaBersih: labaBersih,
@@ -1165,8 +1178,24 @@ function tokoApp() {
         /* =====================================================
            KASIR / POS
            ===================================================== */
-        get cartTotal() {
+        get cartSubtotal() {
             return this.cart.reduce((s, c) => s + (c.harga * c.qty), 0);
+        },
+
+        get diskonNominal() {
+            if (!this.fiturDiskon) return 0;
+            const subtotal = this.cartSubtotal;
+            if (subtotal <= 0) return 0;
+            const nilai = Number(this.diskonNilai) || 0;
+            if (this.diskonTipe === 'persen') {
+                const pct = Math.min(100, Math.max(0, nilai));
+                return Math.round((subtotal * pct) / 100);
+            }
+            return Math.min(subtotal, Math.max(0, Math.round(nilai)));
+        },
+
+        get cartTotal() {
+            return Math.max(0, this.cartSubtotal - this.diskonNominal);
         },
 
         get cartCount() {
@@ -1175,6 +1204,26 @@ function tokoApp() {
 
         get kembalian() {
             return (Number(this.bayar) || 0) - this.cartTotal;
+        },
+
+        diskonTrxLabel(t) {
+            if (!t || !t.diskon) return '';
+            if (t.diskonTipe === 'persen') return ' (' + (Number(t.diskonNilai) || 0) + '%)';
+            return '';
+        },
+
+        setDiskonTipe(tipe) {
+            const next = tipe === 'nominal' ? 'nominal' : 'persen';
+            if (this.diskonTipe === next) return;
+            this.diskonTipe = next;
+            this.diskonNilai = 0;
+        },
+
+        aturDiskonPersen(e) {
+            const raw = String(e.target.value || '').replace(/\D/g, '').slice(0, 3);
+            const num = raw ? Math.min(100, parseInt(raw, 10)) : 0;
+            this.diskonNilai = num;
+            e.target.value = raw === '' ? '' : String(num);
         },
 
         addToCart(item, satuan) {
@@ -1291,6 +1340,8 @@ function tokoApp() {
 
         prosesTransaksi() {
             if (!this.cart.length) return;
+            const subtotal = this.cartSubtotal;
+            const diskon = this.diskonNominal;
             const total = this.cartTotal;
             const dibayar = Number(this.bayar) || 0;
             if (dibayar < total) {
@@ -1307,7 +1358,7 @@ function tokoApp() {
             });
 
             const items = this.cart.map(c => ({ ...c }));
-            const laba = items.reduce((s, c) => s + ((c.harga - c.modal) * c.qty), 0);
+            const laba = items.reduce((s, c) => s + ((c.harga - c.modal) * c.qty), 0) - diskon;
 
             const trx = {
                 id: 'TRX-' + now.getTime(),
@@ -1315,6 +1366,12 @@ function tokoApp() {
                 waktu: now.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
                 kasir: this.currentUserName,
                 items: items,
+                subtotal: subtotal,
+                diskon: diskon,
+                diskonTipe: diskon > 0 ? this.diskonTipe : null,
+                diskonNilai: diskon > 0
+                    ? (this.diskonTipe === 'nominal' ? diskon : (Number(this.diskonNilai) || 0))
+                    : 0,
                 total: total,
                 bayar: dibayar,
                 kembalian: dibayar - total,
@@ -1329,6 +1386,8 @@ function tokoApp() {
 
             this.cart = [];
             this.bayar = 0;
+            this.diskonTipe = 'persen';
+            this.diskonNilai = 0;
             this.showSuccess = true;
             this.notify('Transaksi berhasil disimpan');
             this.$nextTick(() => this.renderCharts());
@@ -1440,9 +1499,9 @@ function tokoApp() {
            LAPORAN & CETAK
            ===================================================== */
         exportCSV() {
-            const rows = [['ID', 'Waktu', 'Kasir', 'Ringkasan', 'Total', 'Laba']];
+            const rows = [['ID', 'Waktu', 'Kasir', 'Ringkasan', 'Subtotal', 'Potongan', 'Total', 'Laba']];
             this.laporanTrx.forEach(t => {
-                rows.push([t.id, t.waktu, t.kasir, t.ringkasan || '', t.total, t.laba || 0]);
+                rows.push([t.id, t.waktu, t.kasir, t.ringkasan || '', t.subtotal ?? t.total, t.diskon || 0, t.total, t.laba || 0]);
             });
             const csv = rows.map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
             const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -1640,13 +1699,31 @@ function tokoApp() {
            PENGATURAN & DATA
            ===================================================== */
         saveSettings() {
+            this.persistSettings();
+            this.notify('Pengaturan toko disimpan');
+        },
+
+        persistSettings() {
             localStorage.setItem(HNF.settings, JSON.stringify({
                 storeName: this.storeName,
                 storeAddress: this.storeAddress,
                 storePhone: this.storePhone,
-                storeFooter: this.storeFooter
+                storeFooter: this.storeFooter,
+                fiturDiskon: this.fiturDiskon
             }));
-            this.notify('Pengaturan toko disimpan');
+        },
+
+        toggleFiturDiskon() {
+            this.fiturDiskon = !this.fiturDiskon;
+            if (!this.fiturDiskon) {
+                this.diskonTipe = 'persen';
+                this.diskonNilai = 0;
+            }
+            this.persistSettings();
+            this.notify(
+                this.fiturDiskon ? 'Fitur potongan harga diaktifkan' : 'Fitur potongan harga dinonaktifkan',
+                'info'
+            );
         },
 
         hapusDataDemo() {

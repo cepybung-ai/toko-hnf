@@ -10,6 +10,7 @@ Aplikasi kasir dan dashboard toko statis untuk **Toko HNF** — kasir/POS, stok 
 - Pengaturan tarif fotocopy, cetak dokumen, dan cetak foto.
 - Pencatatan pengeluaran dan laporan laba rugi.
 - Kelola pengguna (admin/kasir) dengan PIN masing-masing.
+- Potongan harga transaksi (persen atau nominal) dengan tombol aktif/nonaktif di menu Pengaturan.
 - Tema terang/gelap dan pilihan warna aksen.
 - Format input rupiah otomatis.
 - Tampilan responsif untuk desktop dan mobile.

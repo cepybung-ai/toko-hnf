@@ -2062,3 +2062,116 @@ table.data tbody tr:hover { background: var(--surface-2); }
     .mobile-profile-overlay,
     .mobile-profile-sheet { display: none !important; }
 }
+
+/* ============================================================
+   POTONGAN HARGA (POS) & TOGGLE FITUR (PENGATURAN)
+   ============================================================ */
+.discount-panel {
+    margin-bottom: 14px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-2);
+}
+.discount-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-2);
+}
+.discount-label i { color: var(--primary); font-size: 11px; }
+
+.discount-input { position: relative; display: flex; align-items: center; }
+.discount-input .input { font-weight: 700; }
+.discount-input.percent .input { padding-left: 12px; padding-right: 34px; }
+.discount-input.nominal .input { padding-left: 38px; }
+.discount-prefix, .discount-suffix {
+    position: absolute;
+    z-index: 1;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    pointer-events: none;
+}
+.discount-prefix { left: 12px; }
+.discount-suffix { right: 12px; }
+
+.discount-applied {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--success);
+}
+.discount-applied i { margin-right: 3px; }
+.cart-total-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 4px;
+}
+.text-discount { color: var(--warning); }
+
+.success-discount {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 auto 2px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, .10);
+    color: var(--success);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.feature-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 2px 0 4px;
+}
+.feature-row .item-icon.primary { background: var(--primary-soft); color: var(--primary); }
+.feature-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 12px;
+    padding: 9px 11px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.feature-status i { margin-top: 1px; flex: none; }
+.feature-status.on {
+    border-color: rgba(16, 185, 129, .18);
+    background: rgba(16, 185, 129, .10);
+    color: var(--success);
+}
+.feature-status.off {
+    border-color: var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+}
+
+.switch-btn {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    padding: 4px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+}
+.switch-btn .switch-track:not(.on) { background: var(--border-strong); }
+.switch-btn:hover .switch-track { box-shadow: 0 0 0 3px var(--primary-soft); }
+.switch-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
