@@ -19,6 +19,11 @@ const HNF = {
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
+/* Instance kamera scanner (di luar state reaktif Alpine) */
+let hnfScanInstance = null;
+let hnfScanStarting = false;
+let hnfScanCleanup = Promise.resolve();
+
 function tokoApp() {
     const defaultBarang = [
         { id: 1, kode: 'ATK001', nama: 'Buku Tulis Sidu 38L', rak: 'Rak A1', stok: 50, minStok: 5, hargaBeliPcs: 3500, hargaJualPcs: 4500, hargaJualPack: 43000, isiPack: 10 },
@@ -92,6 +97,14 @@ function tokoApp() {
         fotoQty: 1,
         showJasaModal: false,
         jasaForm: { jenis: 'fc1', nama: '', harga: 0, qty: 1 },
+        showScanModal: false,
+        scanCode: '',
+        scanError: '',
+        scanFeedback: '',
+        scanKameraStatus: 'off',
+        scanKameraMsg: '',
+        scanLastCode: '',
+        scanLastSeenAt: 0,
         showBarangModal: false,
         isEditBarang: false,
         barangForm: { id: null, kode: '', nama: '', rak: '', stok: 0, minStok: 5, hargaBeliPcs: 0, hargaJualPcs: 0, hargaJualPack: 0, isiPack: 1 },
@@ -1313,7 +1326,7 @@ function tokoApp() {
             const harga = isPack ? item.hargaJualPack : item.hargaJualPcs;
             if (!harga || harga <= 0) {
                 this.notify('Harga jual belum diatur untuk barang ini', 'error');
-                return;
+                return false;
             }
             const per = isPack ? (item.isiPack || 1) : 1;
             const reserved = this.cart
@@ -1322,7 +1335,7 @@ function tokoApp() {
 
             if (reserved + per > item.stok) {
                 this.notify('Stok tidak mencukupi', 'error');
-                return;
+                return false;
             }
 
             const lineId = item.id + '-' + satuan;
@@ -1340,6 +1353,178 @@ function tokoApp() {
                     modal: (item.hargaBeliPcs || 0) * per,
                     kategori: 'Produk',
                     qtyPcsPotong: per
+                });
+            }
+            return true;
+        },
+
+        /* =====================================================
+           SCAN BARCODE (KAMERA + INPUT MANUAL / USB SCANNER)
+           ===================================================== */
+        openScanModal() {
+            this.showScanModal = true;
+            this.scanCode = '';
+            this.scanError = '';
+            this.scanFeedback = '';
+            this.scanKameraStatus = 'off';
+            this.scanKameraMsg = '';
+            this.scanLastCode = '';
+            this.scanLastSeenAt = 0;
+            this.$nextTick(() => {
+                setTimeout(() => {
+                    if (!this.showScanModal) return;
+                    if (this.$refs.scanInput) this.$refs.scanInput.focus();
+                    this.mulaiScanKamera();
+                }, 280);
+            });
+        },
+
+        closeScanModal() {
+            this.showScanModal = false;
+            this.stopScanKamera();
+            if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
+        },
+
+        async mulaiScanKamera() {
+            if (!this.showScanModal || hnfScanInstance || hnfScanStarting) return;
+            await hnfScanCleanup.catch(() => {});
+            if (!this.showScanModal || hnfScanInstance || hnfScanStarting) return;
+
+            if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                this.scanKameraStatus = 'error';
+                this.scanKameraMsg = 'Kamera tidak didukung browser ini. Gunakan input kode manual.';
+                return;
+            }
+            if (typeof window.Html5Qrcode === 'undefined') {
+                this.scanKameraStatus = 'error';
+                this.scanKameraMsg = 'Fitur kamera belum termuat. Periksa koneksi atau gunakan input kode manual.';
+                return;
+            }
+
+            let instance = null;
+            try {
+                hnfScanStarting = true;
+                this.scanKameraStatus = 'starting';
+                this.scanKameraMsg = 'Menyalakan kamera...';
+
+                const F = window.Html5QrcodeSupportedFormats || {};
+                const formats = [
+                    F.QR_CODE, F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR,
+                    F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF, F.DATA_MATRIX
+                ].filter(v => v !== undefined);
+
+                instance = new window.Html5Qrcode('scanReader', {
+                    verbose: false,
+                    formatsToSupport: formats.length ? formats : undefined,
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                });
+                hnfScanInstance = instance;
+
+                await instance.start(
+                    { facingMode: 'environment' },
+                    {
+                        fps: 10,
+                        qrbox: (vw, vh) => {
+                            const w = Math.max(140, Math.floor(vw * 0.78));
+                            const h = Math.max(80, Math.min(Math.floor(vh * 0.42), 160));
+                            return {
+                                width: Math.min(w, Math.max(120, vw - 24)),
+                                height: Math.min(h, Math.max(70, vh - 24))
+                            };
+                        },
+                        aspectRatio: 1.5
+                    },
+                    (text) => this.handleScanCamera(text),
+                    () => this.handleScanMiss()
+                );
+
+                hnfScanStarting = false;
+                if (!this.showScanModal || hnfScanInstance !== instance) {
+                    try { await instance.stop(); } catch (e) { /* abaikan */ }
+                    try { instance.clear(); } catch (e) { /* abaikan */ }
+                    return;
+                }
+                this.scanKameraStatus = 'on';
+                this.scanKameraMsg = 'Kamera aktif — arahkan barcode ke dalam kotak.';
+            } catch (err) {
+                hnfScanStarting = false;
+                if (hnfScanInstance === instance) hnfScanInstance = null;
+                if (instance) {
+                    try { await instance.stop(); } catch (e) { /* abaikan */ }
+                    try { instance.clear(); } catch (e) { /* abaikan */ }
+                }
+                this.scanKameraStatus = 'error';
+                this.scanKameraMsg = 'Kamera tidak dapat diakses. Izinkan akses kamera atau gunakan input kode manual.';
+            }
+        },
+
+        stopScanKamera() {
+            const instance = hnfScanInstance;
+            hnfScanInstance = null;
+            hnfScanStarting = false;
+            this.scanKameraStatus = 'off';
+            if (!instance) return;
+            hnfScanCleanup = (async () => {
+                try { await instance.stop(); } catch (e) { /* abaikan */ }
+                try { instance.clear(); } catch (e) { /* abaikan */ }
+            })();
+        },
+
+        handleScanCamera(text) {
+            const code = String(text || '').trim();
+            if (!code) return;
+            const now = Date.now();
+            this.scanLastSeenAt = now;
+            const low = code.toLowerCase();
+            if (low === this.scanLastCode) return;
+            this.scanLastCode = low;
+            this.prosesScanCode(code, true);
+        },
+
+        handleScanMiss() {
+            if (this.scanLastCode && Date.now() - this.scanLastSeenAt > 1400) {
+                this.scanLastCode = '';
+            }
+        },
+
+        submitScanCode() {
+            this.prosesScanCode(this.scanCode, false);
+        },
+
+        prosesScanCode(raw, fromCamera) {
+            const code = String(raw || '').trim();
+            if (!code) {
+                this.scanError = 'Masukkan kode barang terlebih dahulu.';
+                this.scanFeedback = '';
+                return;
+            }
+            const barang = this.barangList.find(
+                b => String(b.kode || '').trim().toLowerCase() === code.toLowerCase()
+            );
+            if (!barang) {
+                this.scanError = 'Kode "' + code + '" tidak ditemukan.';
+                this.scanFeedback = '';
+                return;
+            }
+            if (barang.stok <= 0) {
+                this.scanError = barang.nama + ' sedang habis (stok 0).';
+                this.scanFeedback = '';
+                return;
+            }
+            const ok = this.addToCart(barang, 'pcs');
+            if (!ok) {
+                this.scanError = 'Gagal menambahkan ' + barang.nama + ' ke keranjang.';
+                this.scanFeedback = '';
+                return;
+            }
+            this.scanError = '';
+            this.scanFeedback = barang.nama + ' masuk keranjang (+1 pcs)';
+            if (!fromCamera) {
+                this.scanCode = '';
+                this.$nextTick(() => {
+                    if (this.$refs.scanInput) this.$refs.scanInput.focus();
                 });
             }
         },

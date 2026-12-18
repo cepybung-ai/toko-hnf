@@ -5,7 +5,7 @@ Aplikasi kasir dan dashboard toko statis untuk **Toko HNF** — kasir/POS, stok 
 ## Fitur
 
 - Dashboard omzet, laba, transaksi, stok menipis, dan grafik penjualan.
-- Kasir/POS dengan tab Barang ATK & Jasa, filter kategori, tampilan grid/daftar, pencarian, muat lebih banyak, keranjang ringkas, pembayaran, kembalian, dan cetak struk.
+- Kasir/POS dengan tab Barang ATK & Jasa, filter kategori, tampilan grid/daftar, pencarian, scan kode barang (kamera atau input manual/USB scanner) yang langsung masuk keranjang, muat lebih banyak, keranjang ringkas, pembayaran, kembalian, dan cetak struk.
 - Manajemen stok barang, harga modal, harga jual, dan lokasi rak.
 - Pengaturan tarif fotocopy, cetak dokumen, dan cetak foto.
 - Pencatatan pengeluaran dan laporan laba rugi.

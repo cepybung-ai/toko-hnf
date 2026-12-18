@@ -2585,3 +2585,152 @@ table.data tbody tr:hover { background: var(--surface-2); }
     }
 }
 
+/* ============================================================
+   SCAN KODE BARANG (TOMBOL & MODAL SCANNER)
+   ============================================================ */
+.pos-scan-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 13px;
+    flex: none;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all .15s ease;
+}
+.pos-scan-btn i { font-size: 12.5px; }
+.pos-scan-btn:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.scan-modal-card { max-width: 460px; }
+.scan-stage {
+    position: relative;
+    min-height: 230px;
+    max-height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #0b1222;
+}
+#scanReader {
+    width: 100%;
+    min-height: 230px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#scanReader video {
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 320px;
+    object-fit: cover;
+}
+.scan-placeholder {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 20px;
+    text-align: center;
+    background: #0b1222;
+    color: #a9bad2;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.55;
+}
+.scan-placeholder i { font-size: 24px; color: #7f93b1; }
+
+.scan-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--muted);
+}
+.scan-dot {
+    width: 8px;
+    height: 8px;
+    margin-top: 3px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--muted);
+}
+.scan-status.on { color: var(--success); }
+.scan-status.on .scan-dot { background: var(--success); box-shadow: 0 0 0 3px rgba(16, 185, 129, .16); }
+.scan-status.starting { color: var(--warning); }
+.scan-status.starting .scan-dot { background: var(--warning); }
+.scan-status.error { color: var(--danger); }
+.scan-status.error .scan-dot { background: var(--danger); }
+
+.scan-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+.scan-submit-btn { height: 42px; white-space: nowrap; }
+
+.scan-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: rgba(244, 63, 94, .10);
+    color: var(--danger);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.scan-error i { margin-top: 2px; flex: none; }
+.scan-feedback {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid rgba(16, 185, 129, .22);
+    border-radius: 11px;
+    background: rgba(16, 185, 129, .10);
+    color: var(--success);
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.45;
+}
+.scan-feedback-main { display: flex; align-items: flex-start; gap: 7px; }
+.scan-feedback-main i { margin-top: 2px; flex: none; }
+.scan-feedback-cart {
+    padding-left: 20px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-2);
+}
+
+@media (max-width: 640px) {
+    .pos-scan-btn { padding: 0 10px; gap: 5px; font-size: 11px; }
+}
+@media (max-width: 380px) {
+    .scan-form { flex-direction: column; align-items: stretch; }
+    .scan-submit-btn { width: 100%; }
+}
+
