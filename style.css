@@ -2175,3 +2175,413 @@ table.data tbody tr:hover { background: var(--surface-2); }
 .switch-btn .switch-track:not(.on) { background: var(--border-strong); }
 .switch-btn:hover .switch-track { box-shadow: 0 0 0 3px var(--primary-soft); }
 .switch-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ============================================================
+   POS REDESIGN (mengikuti referensi Kasir01)
+   Topbar pill, tab Barang/Jasa, kategori, grid produk, cart compact
+   ============================================================ */
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.topbar-cart-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 15px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+.topbar-cart-pill i { font-size: 12px; }
+
+/* ---------- Layout ---------- */
+.pos-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+.pos-left {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+@media (min-width: 1024px) {
+    .pos-container {
+        grid-template-columns: minmax(0, 1fr) 380px;
+        gap: 20px;
+    }
+    .pos-container .cart-card {
+        position: sticky;
+        top: 84px;
+        max-height: calc(100vh - 104px);
+    }
+}
+@media (min-width: 1280px) {
+    .pos-container { grid-template-columns: minmax(0, 1fr) 400px; }
+}
+
+/* ---------- Tabs ---------- */
+.pos-tabs {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-3);
+}
+.pos-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .18s ease;
+}
+.pos-tab i { font-size: 12px; }
+.pos-tab:hover { color: var(--text); }
+.pos-tab.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+}
+.pos-tab.active i { color: var(--primary); }
+
+/* ---------- Panel Produk ---------- */
+.pos-card { padding: 18px; }
+.pos-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.pos-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+.pos-search {
+    position: relative;
+    flex: 1 1 180px;
+    max-width: 300px;
+    min-width: 0;
+}
+.pos-search > i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 11.5px;
+    pointer-events: none;
+}
+.pos-search input {
+    width: 100%;
+    height: 38px;
+    padding: 8px 12px 8px 34px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    transition: border-color .18s, box-shadow .18s, background-color .18s;
+}
+.pos-search input::placeholder { color: var(--muted); }
+.pos-search input:focus {
+    border-color: var(--primary);
+    background: var(--surface);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.pos-view-toggle {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+}
+.pos-view-btn {
+    width: 32px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .15s ease;
+}
+.pos-view-btn:hover { color: var(--text); }
+.pos-view-btn.active {
+    background: var(--surface);
+    color: var(--primary);
+    box-shadow: var(--shadow-sm);
+}
+
+/* ---------- Kategori ---------- */
+.pos-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 14px;
+}
+.pos-cat {
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all .15s ease;
+}
+.pos-cat:hover { border-color: var(--primary); color: var(--primary); }
+.pos-cat.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    box-shadow: 0 6px 14px -8px var(--primary);
+}
+
+/* ---------- Grid Produk ---------- */
+.pos-product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 12px;
+}
+.pos-product {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.pos-product:hover {
+    border-color: var(--primary);
+    box-shadow: 0 12px 26px -20px var(--primary);
+    transform: translateY(-1px);
+}
+.pos-product-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+}
+.pos-product-icon {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 14px;
+}
+.pos-product-name {
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.35;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+.pos-product-meta { display: flex; flex-wrap: wrap; gap: 4px; }
+.pos-product-price {
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+.pos-product-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 4px;
+}
+.pos-add-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 6px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all .15s ease;
+}
+.pos-add-btn:hover:not(:disabled) { background: var(--primary); color: #fff; }
+.pos-add-btn:active:not(:disabled) { transform: scale(.97); }
+.pos-add-btn:disabled { opacity: .42; cursor: not-allowed; }
+
+/* ---------- Daftar Produk (list view) ---------- */
+.pos-product-list { display: flex; flex-direction: column; gap: 8px; }
+.pos-list-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.pos-list-row:hover {
+    border-color: var(--primary);
+    box-shadow: 0 8px 20px -14px var(--primary);
+}
+.pos-list-info { flex: 1; min-width: 0; }
+.pos-list-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex: none;
+}
+.pos-list-side .pos-add-btn { flex: none; padding: 6px 10px; }
+
+.pos-empty { padding: 26px 0; }
+.pos-load-more { display: flex; justify-content: center; margin-top: 16px; }
+.pos-load-more .btn { padding: 9px 20px; border-radius: 10px; font-size: 12px; }
+.pos-footnote {
+    margin: 10px 0 0;
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+/* ---------- Keranjang Compact ---------- */
+.cart-line {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px dashed var(--border);
+}
+.cart-line-main { flex: 1; min-width: 0; }
+.cart-line-name {
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.35;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+.cart-line-unit {
+    margin-top: 2px;
+    font-size: 10.5px;
+    color: var(--muted);
+}
+.cart-line-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    flex: none;
+}
+.cart-line-total {
+    font-size: 12.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    color: var(--text);
+}
+.cart-line-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.cart-line .qty-ctrl button { width: 21px; height: 21px; font-size: 12px; }
+.cart-line .qty-ctrl span { min-width: 20px; font-size: 11px; }
+.cart-line .remove-btn {
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+}
+
+/* ---------- Responsive POS ---------- */
+@media (max-width: 640px) {
+    .pos-tabs { align-self: stretch; }
+    .pos-tab { flex: 1; justify-content: center; }
+    .pos-card { padding: 14px; }
+    .pos-card-head { gap: 10px; }
+    .pos-tools { flex: 1 1 100%; width: 100%; }
+    .pos-search { max-width: none; }
+    .pos-categories {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        margin-left: -2px;
+        margin-right: -2px;
+        padding: 0 2px 4px;
+        scrollbar-width: none;
+    }
+    .pos-categories::-webkit-scrollbar { display: none; }
+    .pos-product-grid {
+        grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+        gap: 8px;
+    }
+    .pos-product { padding: 10px; gap: 6px; border-radius: 12px; }
+    .pos-product-icon { width: 32px; height: 32px; font-size: 12.5px; border-radius: 9px; }
+    .pos-product-name { font-size: 12px; }
+    .pos-add-btn { padding: 7px 4px; font-size: 10.5px; }
+    .pos-list-row { flex-wrap: wrap; }
+    .pos-list-side {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+    }
+}
+@media (max-width: 480px) {
+    .topbar-actions { gap: 7px; }
+    .topbar-cart-pill { padding: 6px 10px; font-size: 11px; gap: 5px; }
+    .topbar-cart-pill .cart-pill-long { display: none; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+    .pos-container { grid-template-columns: minmax(0, 1fr) 340px; }
+    .pos-card, .pos-container .cart-card { padding: 16px; }
+    .pos-card-head { flex-direction: column; align-items: stretch; }
+    .pos-tools { width: 100%; }
+    .pos-search { max-width: none; }
+    .pos-product-grid {
+        grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+        gap: 10px;
+    }
+}
+

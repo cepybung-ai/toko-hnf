@@ -75,6 +75,10 @@ function tokoApp() {
         fiturDiskon: true,
         diskonTipe: 'persen',
         diskonNilai: 0,
+        posTab: 'barang',
+        posKategori: 'favorit',
+        posView: 'grid',
+        posLimit: 8,
         searchQuery: '',
         barangQuery: '',
         stockFilter: 'all',
@@ -639,6 +643,84 @@ function tokoApp() {
                 String(b.kode).toLowerCase().includes(q) ||
                 String(b.rak).toLowerCase().includes(q)
             );
+        },
+
+        /* ---------- POS: kategori & tampilan barang ---------- */
+        get posKategoriList() {
+            return [
+                { id: 'favorit', label: 'Favorit' },
+                { id: 'semua', label: 'Semua' },
+                { id: 'buku', label: 'Buku' },
+                { id: 'alat', label: 'Alat Tulis' },
+                { id: 'kertas', label: 'Kertas' },
+                { id: 'perekat', label: 'Lakban & Perekat' },
+                { id: 'lainnya', label: 'Lainnya' }
+            ];
+        },
+
+        kategoriBarang(b) {
+            const nama = String((b && b.nama) || '').toLowerCase();
+            if (/buku|notebook|agenda/.test(nama)) return 'buku';
+            if (/pulpen|bolpoin|pensil|penghapus|penggaris|spidol|gunting|tip.?ex|koreksi/.test(nama)) return 'alat';
+            if (/kertas|hvs|folio|amplop/.test(nama)) return 'kertas';
+            if (/lakban|isolasi|lem|perekat|staples|binder|klip/.test(nama)) return 'perekat';
+            return 'lainnya';
+        },
+
+        kategoriIcon(b) {
+            const k = this.kategoriBarang(b);
+            if (k === 'buku') return 'fa-book';
+            if (k === 'alat') return 'fa-pen';
+            if (k === 'kertas') return 'fa-file-lines';
+            if (k === 'perekat') return 'fa-tape';
+            return 'fa-box';
+        },
+
+        get posFavoritUrutan() {
+            const map = {};
+            this.transaksiList.forEach(t => {
+                (t.items || []).forEach(it => {
+                    if (Number(it.qtyPcsPotong) > 0) {
+                        const key = String(it.id);
+                        map[key] = (map[key] || 0) + (Number(it.qty) || 0);
+                    }
+                });
+            });
+            return Object.keys(map).sort((a, b) => map[b] - map[a]);
+        },
+
+        get filteredBarangPos() {
+            let arr = this.filteredBarang;
+            if (this.posKategori === 'favorit') {
+                const urut = this.posFavoritUrutan;
+                if (urut.length) {
+                    arr = [...arr].sort((a, b) => {
+                        const ia = urut.indexOf(String(a.id));
+                        const ib = urut.indexOf(String(b.id));
+                        return (ia === -1 ? 9999 : ia) - (ib === -1 ? 9999 : ib);
+                    });
+                }
+            } else if (this.posKategori !== 'semua') {
+                arr = arr.filter(b => this.kategoriBarang(b) === this.posKategori);
+            }
+            return arr;
+        },
+
+        get posBarangTampil() {
+            return this.filteredBarangPos.slice(0, this.posLimit);
+        },
+
+        get posBarangSisa() {
+            return Math.max(0, this.filteredBarangPos.length - this.posLimit);
+        },
+
+        setPosKategori(id) {
+            this.posKategori = id;
+            this.posLimit = 8;
+        },
+
+        muatLebihBanyak() {
+            this.posLimit += 8;
         },
 
         get filteredBarangStok() {
