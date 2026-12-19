@@ -473,12 +473,12 @@
                                                     <span class="badge badge-neutral" x-text="b.rak"></span>
                                                 </div>
                                                 <div class="pos-product-price">
-                                                    Rp <span x-text="formatRupiah(b.hargaJualPcs)"></span> /pcs
-                                                    <span x-show="b.hargaJualPack > 0"> · Rp <span x-text="formatRupiah(b.hargaJualPack)"></span> /pack</span>
+                                                    <span x-show="b.hargaJualPcs > 0">Rp <span x-text="formatRupiah(b.hargaJualPcs)"></span> /pcs</span>
+                                                    <span x-show="b.hargaJualPack > 0 && b.isiPack > 1"><span x-show="b.hargaJualPcs > 0"> · </span>Rp <span x-text="formatRupiah(b.hargaJualPack)"></span> /pack</span>
                                                 </div>
                                                 <div class="pos-product-actions">
-                                                    <button type="button" class="pos-add-btn" @click="addToCart(b, 'pcs')" :disabled="b.stok <= 0">+ Pcs</button>
-                                                    <button type="button" class="pos-add-btn" x-show="b.hargaJualPack > 0" @click="addToCart(b, 'pack')" :disabled="b.stok < b.isiPack">+ Pack</button>
+                                                    <button type="button" class="pos-add-btn" x-show="b.hargaJualPcs > 0" @click="addToCart(b, 'pcs')" :disabled="b.stok <= 0">+ Pcs</button>
+                                                    <button type="button" class="pos-add-btn" x-show="b.hargaJualPack > 0 && b.isiPack > 1" @click="addToCart(b, 'pack')" :disabled="b.stok < b.isiPack">+ Pack</button>
                                                 </div>
                                             </div>
                                         </template>
@@ -495,15 +495,15 @@
                                                         <span class="badge badge-neutral" x-text="b.rak"></span>
                                                     </div>
                                                     <div class="text-xs text-muted mt-1">
-                                                        Rp <span x-text="formatRupiah(b.hargaJualPcs)"></span> /pcs
-                                                        <span x-show="b.hargaJualPack > 0"> · Rp <span x-text="formatRupiah(b.hargaJualPack)"></span> /pack</span>
+                                                        <span x-show="b.hargaJualPcs > 0">Rp <span x-text="formatRupiah(b.hargaJualPcs)"></span> /pcs</span>
+                                                        <span x-show="b.hargaJualPack > 0 && b.isiPack > 1"><span x-show="b.hargaJualPcs > 0"> · </span>Rp <span x-text="formatRupiah(b.hargaJualPack)"></span> /pack</span>
                                                     </div>
                                                 </div>
                                                 <div class="pos-list-side">
                                                     <span class="stock-pill" :class="{ low: b.stok <= b.minStok }" x-text="b.stok + ' pcs'"></span>
                                                     <div class="flex gap-1 justify-end">
-                                                        <button type="button" class="pos-add-btn" @click="addToCart(b, 'pcs')" :disabled="b.stok <= 0">+ Pcs</button>
-                                                        <button type="button" class="pos-add-btn" x-show="b.hargaJualPack > 0" @click="addToCart(b, 'pack')" :disabled="b.stok < b.isiPack">+ Pack</button>
+                                                        <button type="button" class="pos-add-btn" x-show="b.hargaJualPcs > 0" @click="addToCart(b, 'pcs')" :disabled="b.stok <= 0">+ Pcs</button>
+                                                        <button type="button" class="pos-add-btn" x-show="b.hargaJualPack > 0 && b.isiPack > 1" @click="addToCart(b, 'pack')" :disabled="b.stok < b.isiPack">+ Pack</button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -686,9 +686,14 @@
                                 <h2 class="section-title">Manajemen Stok Barang</h2>
                                 <p class="section-sub">Kelola stok, lokasi rak, modal, dan harga jual.</p>
                             </div>
-                            <button type="button" class="btn btn-primary" @click="openBarangModal()">
-                                <i class="fas fa-plus"></i> Tambah Barang
-                            </button>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <button type="button" class="btn btn-ghost" @click="openRestokModal()">
+                                    <i class="fas fa-truck-ramp-box"></i> Barang Masuk
+                                </button>
+                                <button type="button" class="btn btn-primary" @click="openBarangModal()">
+                                    <i class="fas fa-plus"></i> Tambah Barang
+                                </button>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 stagger mb-5">
@@ -754,9 +759,10 @@
                                                 <td>Rp <span x-text="formatRupiah(b.hargaBeliPcs)"></span></td>
                                                 <td>
                                                     <div class="font-bold text-main text-sm">Rp <span x-text="formatRupiah(b.hargaJualPcs)"></span></div>
-                                                    <div class="text-xs text-muted" x-show="b.hargaJualPack > 0">Pack: Rp <span x-text="formatRupiah(b.hargaJualPack)"></span></div>
+                                                    <div class="text-xs text-muted" x-show="b.hargaJualPack > 0 && b.isiPack > 1">Pack: Rp <span x-text="formatRupiah(b.hargaJualPack)"></span></div>
                                                 </td>
                                                 <td style="text-align:right">
+                                                    <button type="button" class="icon-btn sm" @click="openRestokModal(b)" title="Barang Masuk / Restok"><i class="fas fa-truck-ramp-box"></i></button>
                                                     <button type="button" class="icon-btn sm" @click="editBarang(b)" title="Edit"><i class="fas fa-pen"></i></button>
                                                     <button type="button" class="icon-btn sm danger" @click="hapusBarang(b.id)" title="Hapus"><i class="fas fa-trash"></i></button>
                                                 </td>
@@ -783,6 +789,7 @@
                                                 Jual Rp <span class="font-bold text-main" x-text="formatRupiah(b.hargaJualPcs)"></span>
                                             </div>
                                             <div class="flex gap-1">
+                                                <button type="button" class="icon-btn sm" @click="openRestokModal(b)" title="Barang Masuk / Restok"><i class="fas fa-truck-ramp-box"></i></button>
                                                 <button type="button" class="icon-btn sm" @click="editBarang(b)"><i class="fas fa-pen"></i></button>
                                                 <button type="button" class="icon-btn sm danger" @click="hapusBarang(b.id)"><i class="fas fa-trash"></i></button>
                                             </div>
@@ -1707,72 +1714,267 @@
     <!-- ============================================================
          MODAL FORM BARANG
          ============================================================ -->
-    <div class="modal-backdrop no-print" x-show="showBarangModal" x-transition.opacity @click.self="showBarangModal = false">
-        <div class="modal-card" style="max-width:620px" x-show="showBarangModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
-            <div class="modal-head">
+    <div class="modal-backdrop no-print" x-show="showBarangModal" x-transition.opacity @click.self="showBarangModal = false" @keydown.escape.window="showBarangModal && (showBarangModal = false)">
+        <div class="modal-card barang-modal-card" x-show="showBarangModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-head barang-modal-head">
                 <div>
                     <h3 class="modal-title" x-text="isEditBarang ? 'Edit Barang' : 'Tambah Barang Baru'"></h3>
-                    <p class="card-sub">Lengkapi informasi stok dan harga</p>
+                    <p class="card-sub">Isi sesuai cara kamu belanja, sistem yang hitung per pcs</p>
                 </div>
-                <button type="button" class="icon-btn sm" @click="showBarangModal = false"><i class="fas fa-xmark"></i></button>
+                <button type="button" class="icon-btn sm modal-close-btn" @click="showBarangModal = false" aria-label="Tutup"><i class="fas fa-xmark"></i></button>
             </div>
 
-            <div class="modal-body">
-                <div class="space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="modal-body barang-form-body">
+                <!-- INFO BARANG -->
+                <div class="form-section">
+                    <div class="form-section-label">Info Barang</div>
+                    <div class="form-grid-2">
                         <div class="field">
                             <label class="label">Kode / Barcode</label>
-                            <input type="text" class="input" x-model="barangForm.kode" placeholder="ATK001">
+                            <div class="input-icon-wrap">
+                                <input type="text" class="input" x-model="barangForm.kode" placeholder="ATK001" autocomplete="off">
+                                <i class="fas fa-barcode input-trailing-icon"></i>
+                            </div>
                         </div>
                         <div class="field">
-                            <label class="label">Lokasi Rak</label>
+                            <label class="label">Lokasi Rak <span class="label-optional">(opsional)</span></label>
                             <input type="text" class="input" x-model="barangForm.rak" placeholder="Rak A1">
                         </div>
                     </div>
-
-                    <div class="field">
+                    <div class="field" style="margin-top:14px">
                         <label class="label">Nama Barang</label>
-                        <input type="text" class="input" x-model="barangForm.nama" placeholder="Contoh: Buku Tulis Sidu 38L">
+                        <input type="text" class="input" x-model="barangForm.nama" placeholder="Pulpen Gel Hitam 0.5">
                     </div>
+                </div>
 
-                    <div class="grid grid-cols-2 gap-3">
+                <!-- SATUAN -->
+                <div class="form-section">
+                    <div class="form-section-label">Satuan</div>
+                    <div class="form-grid-2">
                         <div class="field">
-                            <label class="label">Stok (pcs)</label>
-                            <input type="number" class="input" min="0" x-model.number="barangForm.stok">
+                            <label class="label">Isi per Pack</label>
+                            <div class="prefix-input">
+                                <span class="input-prefix-text">1 pack =</span>
+                                <input type="number" class="input" min="1" :value="barangForm.isiPack" @input="inputIsiPack($event)" placeholder="12">
+                                <span class="unit-suffix">pcs</span>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="label">Isi per Dus <span class="label-optional">(opsional)</span></label>
+                            <div class="prefix-input">
+                                <span class="input-prefix-text">1 dus =</span>
+                                <input type="number" class="input" min="1" :value="barangForm.isiDus" @input="inputIsiDus($event)" placeholder="–">
+                                <span class="unit-suffix">pack</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STOK -->
+                <div class="form-section">
+                    <div class="form-section-label">Stok</div>
+                    <div class="form-grid-2">
+                        <div class="field">
+                            <label class="label">Stok Awal <span class="label-optional">(opsional)</span></label>
+                            <div class="unit-row">
+                                <input type="number" class="input" min="0" step="any" x-model.number="barangForm.stok" placeholder="0">
+                                <div class="segmented">
+                                    <button type="button" class="seg-opt" :class="{ active: stokUnit === 'pack' }" @click="setStokUnit('pack')">pack</button>
+                                    <button type="button" class="seg-opt" :class="{ active: stokUnit === 'pcs' }" @click="setStokUnit('pcs')">pcs</button>
+                                </div>
+                            </div>
+                            <p class="field-help">= <span x-text="formatAngkaQty(barangStokPcs)"></span> pcs · disimpan dalam pcs</p>
                         </div>
                         <div class="field">
                             <label class="label">Stok Minimum</label>
-                            <input type="number" class="input" min="0" x-model.number="barangForm.minStok">
+                            <div class="input-unit-wrap">
+                                <input type="number" class="input" min="0" x-model.number="barangForm.minStok" placeholder="0">
+                                <span class="unit-suffix">pcs</span>
+                            </div>
+                            <p class="field-help">Peringatan muncul bila stok di bawah ini</p>
                         </div>
+                    </div>
+                </div>
+
+                <!-- HARGA -->
+                <div class="form-section">
+                    <div class="form-section-label">Harga</div>
+                    <div class="form-grid-2">
                         <div class="field">
-                            <label class="label">Harga Modal / pcs</label>
-                            <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
-                                   :value="barangForm.hargaBeliPcs ? formatRupiah(barangForm.hargaBeliPcs) : ''"
-                                   @focus="$event.target.select()" @input="formatRupiahInput($event, barangForm, 'hargaBeliPcs')">
-                        </div>
-                        <div class="field">
-                            <label class="label">Harga Jual / pcs</label>
-                            <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
-                                   :value="barangForm.hargaJualPcs ? formatRupiah(barangForm.hargaJualPcs) : ''"
-                                   @focus="$event.target.select()" @input="formatRupiahInput($event, barangForm, 'hargaJualPcs')">
+                            <label class="label">Harga Modal <span class="label-optional">(opsional)</span></label>
+                            <div class="unit-row">
+                                <div class="money-input">
+                                    <span class="money-prefix">Rp</span>
+                                    <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                           :value="barangForm.hargaBeli ? formatRupiah(barangForm.hargaBeli) : ''"
+                                           @focus="$event.target.select()"
+                                           @input="inputHargaBeli($event)">
+                                </div>
+                                <div class="segmented">
+                                    <button type="button" class="seg-opt" :class="{ active: modalUnit === 'pack' }" @click="setModalUnit('pack')">/pack</button>
+                                    <button type="button" class="seg-opt" :class="{ active: modalUnit === 'pcs' }" @click="setModalUnit('pcs')">/pcs</button>
+                                </div>
+                            </div>
+                            <p class="field-help">= Rp <span x-text="formatRupiah(Math.round(barangModalPcs))"></span> / pcs</p>
                         </div>
                         <div class="field">
                             <label class="label">Harga Jual / pack</label>
-                            <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
-                                   :value="barangForm.hargaJualPack ? formatRupiah(barangForm.hargaJualPack) : ''"
-                                   @focus="$event.target.select()" @input="formatRupiahInput($event, barangForm, 'hargaJualPack')">
+                            <div class="money-input">
+                                <span class="money-prefix">Rp</span>
+                                <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                       :value="barangForm.hargaJualPack ? formatRupiah(barangForm.hargaJualPack) : ''"
+                                       @focus="$event.target.select()"
+                                       @input="inputHargaJualPack($event)">
+                            </div>
+                            <p class="field-help" x-show="!!barangInfoHematPack" x-text="barangInfoHematPack"></p>
                         </div>
-                        <div class="field">
-                            <label class="label">Isi per Pack (pcs)</label>
-                            <input type="number" class="input" min="1" x-model.number="barangForm.isiPack">
+                    </div>
+
+                    <div class="margin-hint barang-margin-bar" :class="barangMarginPackClass">
+                        <i class="fas" :class="barangMarginPackClass === 'loss' ? 'fa-arrow-trend-down' : 'fa-arrow-trend-up'"></i>
+                        <span x-text="barangRingkasanPack"></span>
+                    </div>
+
+                    <!-- Jual juga per pcs -->
+                    <div class="pcs-box" :class="{ off: !jualPcs }">
+                        <div class="pcs-head">
+                            <div>
+                                <div class="pcs-title">Jual juga per pcs</div>
+                                <div class="pcs-sub">Eceran dari pack yang sama. Stok tetap satu, dihitung dalam pcs.</div>
+                            </div>
+                            <button type="button" class="switch-btn" @click="toggleJualPcs()" role="switch" :aria-checked="jualPcs ? 'true' : 'false'" :title="jualPcs ? 'Nonaktifkan penjualan per pcs' : 'Aktifkan penjualan per pcs'">
+                                <span class="switch-track" :class="{ on: jualPcs }"><span class="switch-knob"></span></span>
+                            </button>
+                        </div>
+
+                        <div x-show="jualPcs">
+                            <div class="pcs-price-grid">
+                                <div class="field">
+                                    <label class="label">Harga Jual / pcs</label>
+                                    <div class="money-input">
+                                        <span class="money-prefix">Rp</span>
+                                        <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                               :value="barangForm.hargaJualPcs ? formatRupiah(barangForm.hargaJualPcs) : ''"
+                                               @focus="$event.target.select()"
+                                               @input="inputHargaJualPcs($event)">
+                                    </div>
+                                </div>
+                                <div class="profit-pill" :class="barangPillPcsClass" x-show="!!barangPillPcs">
+                                    <i class="fas" :class="barangUntungPcs < 0 ? 'fa-arrow-trend-down' : 'fa-arrow-trend-up'"></i>
+                                    <span x-text="barangPillPcs"></span>
+                                </div>
+                            </div>
+                            <p class="field-help pcs-saran" x-text="barangSaranPcs"></p>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="modal-foot">
-                <button type="button" class="btn btn-ghost" @click="showBarangModal = false">Batal</button>
-                <button type="button" class="btn btn-primary" @click="saveBarang()"><i class="fas fa-floppy-disk"></i> Simpan</button>
+            <div class="modal-foot barang-modal-foot">
+                <button type="button" class="btn barang-btn-cancel" @click="showBarangModal = false">Batal</button>
+                <button type="button" class="btn btn-primary barang-btn-save" @click="saveBarang()"><i class="fas fa-floppy-disk"></i> Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL BARANG MASUK (RESTOK)
+         ============================================================ -->
+    <div class="modal-backdrop no-print" x-show="showRestokModal" x-transition.opacity @click.self="closeRestokModal()" @keydown.escape.window="showRestokModal && closeRestokModal()">
+        <div class="modal-card restok-modal-card" x-show="showRestokModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+            <div class="modal-head restok-modal-head">
+                <div>
+                    <h3 class="modal-title">Barang Masuk (Restok)</h3>
+                    <p class="card-sub">Catat belanja, stok dan modal terbaru otomatis</p>
+                </div>
+                <button type="button" class="icon-btn sm modal-close-btn" @click="closeRestokModal()" aria-label="Tutup"><i class="fas fa-xmark"></i></button>
+            </div>
+
+            <div class="modal-body restok-form-body">
+                <div class="field restok-search-field">
+                    <label class="label">Barang</label>
+                    <div class="input-icon-wrap restok-search-wrap" @click.outside="restokSuggestOpen = false">
+                        <i class="fas fa-magnifying-glass input-leading-icon"></i>
+                        <input type="text" class="input" id="restokSearchInput" x-ref="restokSearch" x-model="restokQuery"
+                               @input="restokOnInput()" @focus="restokSuggestOpen = true"
+                               @keydown.enter.prevent="pilihSaranRestokPertama()" @keydown.escape="restokSuggestOpen = false"
+                               placeholder="Cari nama atau kode barang..." autocomplete="off">
+                        <div class="restok-suggest" x-show="restokSuggestOpen && restokSaran.length > 0" @mousedown.prevent>
+                            <template x-for="b in restokSaran" :key="b.id">
+                                <button type="button" class="restok-suggest-item" @click="pilihBarangRestok(b.id)">
+                                    <span class="restok-suggest-name" x-text="b.nama"></span>
+                                    <span class="restok-suggest-meta" x-text="b.kode + ' · stok ' + formatAngkaQty(b.stok) + ' pcs'"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="restok-chips" x-show="!!restokBarang">
+                        <span class="restok-chip restok-chip-mono" x-text="restokBarang ? restokBarang.kode : ''"></span>
+                        <span class="restok-chip" x-text="restokStokSekarangLabel"></span>
+                        <span class="restok-chip" x-text="restokModalTerakhirLabel"></span>
+                    </div>
+                </div>
+
+                <div class="form-grid-2 restok-row-2">
+                    <div class="field">
+                        <label class="label">Jumlah Beli</label>
+                        <div class="unit-row">
+                            <input type="number" class="input" min="0" step="any" x-model.number="restokQty" placeholder="0">
+                            <div class="segmented">
+                                <button type="button" class="seg-opt" :class="{ active: restokQtyUnit === 'pack' }" @click="setRestokQtyUnit('pack')">pack</button>
+                                <button type="button" class="seg-opt" :class="{ active: restokQtyUnit === 'pcs' }" @click="setRestokQtyUnit('pcs')">pcs</button>
+                            </div>
+                        </div>
+                        <p class="field-help" x-text="restokTerimaLabel"></p>
+                    </div>
+                    <div class="field">
+                        <label class="label">Harga Beli</label>
+                        <div class="unit-row">
+                            <div class="money-input">
+                                <span class="money-prefix">Rp</span>
+                                <input type="text" class="input" inputmode="numeric" autocomplete="off" placeholder="0"
+                                       :value="restokHarga ? formatRupiah(restokHarga) : ''"
+                                       @focus="$event.target.select()"
+                                       @input="inputRestokHarga($event)">
+                            </div>
+                            <div class="segmented">
+                                <button type="button" class="seg-opt" :class="{ active: restokHargaUnit === 'pack' }" @click="setRestokHargaUnit('pack')">/pack</button>
+                                <button type="button" class="seg-opt" :class="{ active: restokHargaUnit === 'pcs' }" @click="setRestokHargaUnit('pcs')">/pcs</button>
+                            </div>
+                        </div>
+                        <p class="field-help" x-text="restokHargaPcsLabel"></p>
+                    </div>
+                </div>
+
+                <div class="restok-total">
+                    <span x-text="restokTotalJudul"></span>
+                    <strong>Rp <span x-text="formatRupiah(restokTotal)"></span></strong>
+                </div>
+
+                <div class="restok-alert" :class="{ danger: restokAdaRugi }" x-show="restokTampilInfo">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <div>
+                        <div class="restok-alert-title" x-show="!!restokInfoModal" x-text="restokInfoModal"></div>
+                        <div class="restok-alert-text" x-show="!!restokInfoJual" x-text="restokInfoJual"></div>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label class="label">Catatan <span class="label-optional">(opsional)</span></label>
+                    <input type="text" class="input" x-model="restokCatatan" placeholder="Mis. beli di pasar, ada diskon">
+                </div>
+
+                <div class="restok-divider"></div>
+
+                <div class="restok-summary" x-show="!!restokBarang">
+                    <span>Stok setelah restok</span>
+                    <strong x-text="restokStokAkhirLabel"></strong>
+                </div>
+            </div>
+
+            <div class="modal-foot restok-modal-foot">
+                <button type="button" class="btn barang-btn-cancel" @click="closeRestokModal()">Batal</button>
+                <button type="button" class="btn btn-primary restok-btn-save" @click="saveRestok()">Simpan Barang Masuk</button>
             </div>
         </div>
     </div>

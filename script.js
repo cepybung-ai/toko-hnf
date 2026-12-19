@@ -107,7 +107,19 @@ function tokoApp() {
         scanLastSeenAt: 0,
         showBarangModal: false,
         isEditBarang: false,
-        barangForm: { id: null, kode: '', nama: '', rak: '', stok: 0, minStok: 5, hargaBeliPcs: 0, hargaJualPcs: 0, hargaJualPack: 0, isiPack: 1 },
+        barangForm: { id: null, kode: '', nama: '', rak: '', stok: 0, minStok: 5, isiPack: 12, isiDus: '', hargaBeli: 0, hargaJualPack: 0, hargaJualPcs: 0 },
+        stokUnit: 'pack',
+        modalUnit: 'pack',
+        jualPcs: true,
+        showRestokModal: false,
+        restokQuery: '',
+        restokBarangId: null,
+        restokSuggestOpen: false,
+        restokQty: 0,
+        restokQtyUnit: 'pack',
+        restokHarga: 0,
+        restokHargaUnit: 'pack',
+        restokCatatan: '',
         showSuccess: false,
         confirmDialog: { open: false, title: '', message: '' },
         toast: { show: false, message: '', type: 'success' },
@@ -1663,19 +1675,196 @@ function tokoApp() {
         /* =====================================================
            BARANG
            ===================================================== */
+        formatAngkaQty(n) {
+            return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+        },
+
+        /* =====================================================
+           FORM BARANG (TAMBAH / EDIT)
+           ===================================================== */
+        get barangIsiPack() {
+            return Math.max(1, Number(this.barangForm.isiPack) || 1);
+        },
+
+        get barangStokPcs() {
+            const n = Math.max(0, Number(this.barangForm.stok) || 0);
+            return this.stokUnit === 'pack' ? n * this.barangIsiPack : n;
+        },
+
+        get barangModalPcs() {
+            const v = Math.max(0, Number(this.barangForm.hargaBeli) || 0);
+            return this.modalUnit === 'pack' ? v / this.barangIsiPack : v;
+        },
+
+        get barangModalPack() {
+            const v = Math.max(0, Number(this.barangForm.hargaBeli) || 0);
+            return this.modalUnit === 'pack' ? v : v * this.barangIsiPack;
+        },
+
+        get barangUntungPack() {
+            return (Number(this.barangForm.hargaJualPack) || 0) - this.barangModalPack;
+        },
+
+        get barangMarginPackPersen() {
+            const modal = this.barangModalPack;
+            if (modal <= 0) return 0;
+            return (this.barangUntungPack / modal) * 100;
+        },
+
+        get barangRingkasanPack() {
+            const modal = this.barangModalPack;
+            const jual = Number(this.barangForm.hargaJualPack) || 0;
+            if (modal <= 0 || jual <= 0) return 'Isi harga modal dan harga jual / pack untuk melihat estimasi untung';
+            const untung = this.barangUntungPack;
+            const label = untung >= 0 ? 'untung' : 'rugi';
+            const mStr = Math.round(Math.abs(this.barangMarginPackPersen)).toLocaleString('id-ID');
+            return 'Per pack: ' + label + ' Rp ' + this.formatRupiah(Math.abs(Math.round(untung))) + ' · margin ' + mStr + '% dari modal';
+        },
+
+        get barangMarginPackClass() {
+            const modal = this.barangModalPack;
+            const jual = Number(this.barangForm.hargaJualPack) || 0;
+            if (modal <= 0 || jual <= 0) return 'neutral';
+            return this.barangUntungPack >= 0 ? 'profit' : 'loss';
+        },
+
+        get barangInfoHematPack() {
+            if (!this.jualPcs) return '';
+            const pack = Number(this.barangForm.hargaJualPack) || 0;
+            const isi = this.barangIsiPack;
+            const eceran = (Number(this.barangForm.hargaJualPcs) || 0) * isi;
+            if (pack <= 0 || eceran <= 0 || isi <= 1) return '';
+            const selisih = ((eceran - pack) / eceran) * 100;
+            if (Math.abs(selisih) < 0.5) return 'Harga pack sama dengan beli eceran ' + isi + ' pcs';
+            const pct = Math.round(Math.abs(selisih));
+            return selisih > 0
+                ? pct + '% lebih murah dari beli eceran ' + isi + ' pcs'
+                : pct + '% lebih mahal dari beli eceran ' + isi + ' pcs';
+        },
+
+        get barangUntungPcs() {
+            return (Number(this.barangForm.hargaJualPcs) || 0) - this.barangModalPcs;
+        },
+
+        get barangMarginPcsPersen() {
+            const modal = this.barangModalPcs;
+            if (modal <= 0) return 0;
+            return (this.barangUntungPcs / modal) * 100;
+        },
+
+        get barangPillPcs() {
+            if (this.barangModalPcs <= 0) return '';
+            const untung = this.barangUntungPcs;
+            const label = untung >= 0 ? 'Untung' : 'Rugi';
+            return label + ' Rp ' + this.formatRupiah(Math.abs(Math.round(untung))) + ' · ' + Math.round(Math.abs(this.barangMarginPcsPersen)) + '%';
+        },
+
+        get barangPillPcsClass() {
+            return this.barangUntungPcs >= 0 ? 'profit' : 'loss';
+        },
+
+        get barangSaranPcs() {
+            const pack = Number(this.barangForm.hargaJualPack) || 0;
+            const isi = this.barangIsiPack;
+            if (pack <= 0 || isi <= 0) return 'Isi harga jual / pack untuk melihat saran harga eceran per pcs.';
+            const raw = pack / isi;
+            const s1 = Math.ceil(raw / 500) * 500;
+            const s2 = Math.ceil(raw / 1000) * 1000;
+            const rawFmt = Math.round(raw).toLocaleString('id-ID');
+            const packFmt = this.formatRupiah(pack);
+            if (s1 === s2) return 'Saran: ' + packFmt + ' ÷ ' + isi + ' ≈ ' + rawFmt + ', bulatkan ke ' + this.formatRupiah(s1);
+            return 'Saran: ' + packFmt + ' ÷ ' + isi + ' ≈ ' + rawFmt + ', bulatkan ke ' + this.formatRupiah(s1) + ' atau ' + this.formatRupiah(s2);
+        },
+
         openBarangModal() {
             this.isEditBarang = false;
             this.barangForm = {
                 id: null, kode: '', nama: '', rak: '', stok: 0, minStok: 5,
-                hargaBeliPcs: 0, hargaJualPcs: 0, hargaJualPack: 0, isiPack: 1
+                isiPack: 12, isiDus: '', hargaBeli: 0, hargaJualPack: 0, hargaJualPcs: 0
             };
+            this.stokUnit = 'pack';
+            this.modalUnit = 'pack';
+            this.jualPcs = true;
             this.showBarangModal = true;
         },
 
         editBarang(item) {
+            const isi = Math.max(1, Number(item.isiPack) || 1);
+            const hargaBeliPcs = Number(item.hargaBeliPcs) || 0;
+            const jualPcs = Number(item.hargaJualPcs) || 0;
+            const jualPack = Number(item.hargaJualPack) || 0;
             this.isEditBarang = true;
-            this.barangForm = { ...item };
+            this.barangForm = {
+                id: item.id,
+                kode: item.kode || '',
+                nama: item.nama || '',
+                rak: item.rak === '-' ? '' : (item.rak || ''),
+                stok: Math.max(0, Number(item.stok) || 0),
+                minStok: Number(item.minStok) || 0,
+                isiPack: isi,
+                isiDus: item.isiDus || '',
+                hargaBeli: hargaBeliPcs * isi,
+                hargaJualPack: jualPack > 0 ? jualPack : (isi === 1 ? jualPcs : 0),
+                hargaJualPcs: jualPcs
+            };
+            this.stokUnit = 'pcs';
+            this.modalUnit = 'pack';
+            this.jualPcs = jualPcs > 0 ? true : (jualPack > 0 ? false : true);
             this.showBarangModal = true;
+        },
+
+        setStokUnit(unit) {
+            if (this.stokUnit === unit) return;
+            const pcs = this.barangStokPcs;
+            this.stokUnit = unit;
+            this.barangForm.stok = unit === 'pack'
+                ? Math.round((pcs / this.barangIsiPack) * 100) / 100
+                : Math.round(pcs * 100) / 100;
+        },
+
+        setModalUnit(unit) {
+            if (this.modalUnit === unit) return;
+            const pcs = this.barangModalPcs;
+            this.modalUnit = unit;
+            this.barangForm.hargaBeli = unit === 'pack'
+                ? Math.round(pcs * this.barangIsiPack)
+                : Math.round(pcs);
+        },
+
+        inputIsiPack(e) {
+            const raw = String(e.target.value || '').replace(/\D/g, '').slice(0, 4);
+            e.target.value = raw;
+            const num = parseInt(raw, 10);
+            this.barangForm.isiPack = Number.isFinite(num) && num > 0 ? num : 1;
+        },
+
+        inputIsiDus(e) {
+            const raw = String(e.target.value || '').replace(/\D/g, '').slice(0, 3);
+            e.target.value = raw;
+            this.barangForm.isiDus = raw === '' ? '' : parseInt(raw, 10);
+        },
+
+        inputHargaBeli(e) {
+            this.formatRupiahInput(e, this.barangForm, 'hargaBeli');
+        },
+
+        inputHargaJualPack(e) {
+            this.formatRupiahInput(e, this.barangForm, 'hargaJualPack');
+        },
+
+        inputHargaJualPcs(e) {
+            this.formatRupiahInput(e, this.barangForm, 'hargaJualPcs');
+        },
+
+        toggleJualPcs() {
+            this.jualPcs = !this.jualPcs;
+            if (this.jualPcs && !(Number(this.barangForm.hargaJualPcs) > 0)) {
+                const pack = Number(this.barangForm.hargaJualPack) || 0;
+                if (pack > 0) {
+                    const raw = pack / this.barangIsiPack;
+                    this.barangForm.hargaJualPcs = Math.ceil(raw / 500) * 500;
+                }
+            }
         },
 
         saveBarang() {
@@ -1684,17 +1873,25 @@ function tokoApp() {
                 this.notify('Nama barang wajib diisi', 'error');
                 return;
             }
+            const isiPack = Math.max(1, Number(f.isiPack) || 1);
+            const stokPcs = Math.max(0, Math.round(this.stokUnit === 'pack'
+                ? (Number(f.stok) || 0) * isiPack
+                : (Number(f.stok) || 0)));
+            const isiDus = f.isiDus === '' || f.isiDus == null
+                ? 0
+                : Math.max(0, parseInt(f.isiDus, 10) || 0);
             const data = {
                 id: f.id != null ? f.id : Date.now(),
                 kode: String(f.kode || '').trim() || 'BRG' + String(Date.now()).slice(-6),
                 nama: String(f.nama).trim(),
                 rak: String(f.rak || '-').trim(),
-                stok: Math.max(0, Number(f.stok) || 0),
+                stok: stokPcs,
                 minStok: Math.max(0, Number(f.minStok) || 0),
-                hargaBeliPcs: Math.max(0, Number(f.hargaBeliPcs) || 0),
-                hargaJualPcs: Math.max(0, Number(f.hargaJualPcs) || 0),
+                hargaBeliPcs: Math.max(0, Math.round(this.barangModalPcs)),
+                hargaJualPcs: this.jualPcs ? Math.max(0, Number(f.hargaJualPcs) || 0) : 0,
                 hargaJualPack: Math.max(0, Number(f.hargaJualPack) || 0),
-                isiPack: Math.max(1, Number(f.isiPack) || 1)
+                isiPack: isiPack,
+                isiDus: isiDus
             };
 
             if (this.isEditBarang) {
@@ -1708,6 +1905,268 @@ function tokoApp() {
             this.persistBarang();
             this.showBarangModal = false;
             this.notify(this.isEditBarang ? 'Barang berhasil diperbarui' : 'Barang baru ditambahkan');
+        },
+
+        /* =====================================================
+           BARANG MASUK (RESTOK)
+           ===================================================== */
+        get restokBarang() {
+            if (this.restokBarangId == null) return null;
+            return this.barangList.find(b => b.id === this.restokBarangId) || null;
+        },
+
+        get restokSaran() {
+            const selected = this.restokBarang;
+            const q = String(this.restokQuery || '').trim().toLowerCase();
+            if (selected && q === String(selected.nama || '').trim().toLowerCase()) return [];
+            return this.barangList.filter(b => {
+                if (!q) return true;
+                return String(b.nama || '').toLowerCase().includes(q) || String(b.kode || '').toLowerCase().includes(q);
+            }).slice(0, 6);
+        },
+
+        get restokIsiPack() {
+            const b = this.restokBarang;
+            return Math.max(1, Number(b && b.isiPack) || 1);
+        },
+
+        get restokQtyPcs() {
+            const n = Math.max(0, Number(this.restokQty) || 0);
+            return this.restokQtyUnit === 'pack' ? n * this.restokIsiPack : n;
+        },
+
+        get restokHargaPcs() {
+            const v = Math.max(0, Number(this.restokHarga) || 0);
+            return this.restokHargaUnit === 'pack' ? v / this.restokIsiPack : v;
+        },
+
+        get restokHargaSatuanQty() {
+            const perPcs = Math.max(0, this.restokHargaPcs);
+            return this.restokQtyUnit === 'pack'
+                ? Math.round(perPcs * this.restokIsiPack)
+                : Math.round(perPcs);
+        },
+
+        get restokTotal() {
+            return Math.max(0, Number(this.restokQty) || 0) * this.restokHargaSatuanQty;
+        },
+
+        get restokTotalJudul() {
+            return 'Total belanja (' + this.formatAngkaQty(this.restokQty) + ' × Rp ' + this.formatRupiah(this.restokHargaSatuanQty) + ')';
+        },
+
+        get restokTerimaLabel() {
+            return '= ' + this.formatAngkaQty(this.restokQtyPcs) + ' pcs masuk ke stok';
+        },
+
+        get restokHargaPcsLabel() {
+            return '= Rp ' + this.formatRupiah(Math.round(this.restokHargaPcs)) + ' / pcs';
+        },
+
+        get restokStokSekarangLabel() {
+            const b = this.restokBarang;
+            if (!b) return '';
+            const stok = Math.max(0, Number(b.stok) || 0);
+            const isi = Math.max(1, Number(b.isiPack) || 1);
+            return isi > 1
+                ? 'Stok sekarang ' + this.formatAngkaQty(stok) + ' pcs (' + this.formatAngkaQty(stok / isi) + ' pack)'
+                : 'Stok sekarang ' + this.formatAngkaQty(stok) + ' pcs';
+        },
+
+        get restokModalTerakhirLabel() {
+            const b = this.restokBarang;
+            if (!b) return '';
+            const isi = Math.max(1, Number(b.isiPack) || 1);
+            return 'Modal terakhir Rp ' + this.formatRupiah(Math.round((Number(b.hargaBeliPcs) || 0) * isi)) + ' / pack';
+        },
+
+        get restokStokSetelah() {
+            const b = this.restokBarang;
+            return (b ? Math.max(0, Number(b.stok) || 0) : 0) + this.restokQtyPcs;
+        },
+
+        get restokStokAkhirLabel() {
+            const b = this.restokBarang;
+            const lama = b ? Math.max(0, Number(b.stok) || 0) : 0;
+            const masuk = this.restokQtyPcs;
+            const total = lama + masuk;
+            const isi = this.restokIsiPack;
+            const pack = isi > 1 ? ' (' + this.formatAngkaQty(total / isi) + ' pack)' : '';
+            return this.formatAngkaQty(lama) + ' + ' + this.formatAngkaQty(masuk) + ' = ' + this.formatAngkaQty(total) + ' pcs' + pack;
+        },
+
+        get restokModalLamaPcs() {
+            const b = this.restokBarang;
+            return b ? Math.max(0, Number(b.hargaBeliPcs) || 0) : 0;
+        },
+
+        get restokModalBaruPcs() {
+            return Math.max(0, Math.round(this.restokHargaPcs));
+        },
+
+        get restokModalBerubah() {
+            const b = this.restokBarang;
+            if (!b || this.restokHarga <= 0) return false;
+            return this.restokModalBaruPcs !== Math.round(this.restokModalLamaPcs);
+        },
+
+        get restokInfoModal() {
+            const b = this.restokBarang;
+            if (!b || this.restokHarga <= 0) return '';
+            const lama = Math.round(this.restokModalLamaPcs);
+            const baru = this.restokModalBaruPcs;
+            if (lama <= 0) return 'Modal tercatat: Rp ' + this.formatRupiah(baru) + ' / pcs';
+            if (baru === lama) return '';
+            return (baru > lama ? 'Modal naik: Rp ' : 'Modal turun: Rp ') + this.formatRupiah(lama) + ' menjadi Rp ' + this.formatRupiah(baru) + ' / pcs';
+        },
+
+        get restokInfoJual() {
+            const b = this.restokBarang;
+            if (!b || this.restokHarga <= 0) return '';
+            const modal = this.restokHargaPcs;
+            const isi = this.restokIsiPack;
+            const parts = [];
+            const jualPcs = Number(b.hargaJualPcs) || 0;
+            if (jualPcs > 0) {
+                const u = jualPcs - modal;
+                const pct = modal > 0 ? Math.round(Math.abs(u / modal) * 100) : 0;
+                parts.push('Harga jual eceran Rp ' + this.formatRupiah(jualPcs) + ' ' + (u >= 0 ? 'masih untung' : 'rugi') + ' Rp ' + this.formatRupiah(Math.abs(Math.round(u))) + ' (' + pct + '%).');
+            }
+            const jualPack = Number(b.hargaJualPack) || 0;
+            if (jualPack > 0) {
+                const u = jualPack - modal * isi;
+                parts.push('Harga pack Rp ' + this.formatRupiah(jualPack) + ' ' + (u >= 0 ? 'untung' : 'rugi') + ' Rp ' + this.formatRupiah(Math.abs(Math.round(u))) + '.');
+            }
+            return parts.join(' ');
+        },
+
+        get restokAdaRugi() {
+            const b = this.restokBarang;
+            if (!b || this.restokHarga <= 0) return false;
+            const modal = this.restokHargaPcs;
+            const isi = this.restokIsiPack;
+            const jualPcs = Number(b.hargaJualPcs) || 0;
+            const jualPack = Number(b.hargaJualPack) || 0;
+            return (jualPcs > 0 && jualPcs < modal) || (jualPack > 0 && jualPack < modal * isi);
+        },
+
+        get restokTampilInfo() {
+            return !!this.restokBarang && this.restokHarga > 0 && (!!this.restokInfoModal || (!!this.restokInfoJual && this.restokAdaRugi));
+        },
+
+        openRestokModal(item) {
+            this.restokBarangId = null;
+            this.restokQuery = '';
+            this.restokSuggestOpen = false;
+            this.restokQty = 0;
+            this.restokQtyUnit = 'pack';
+            this.restokHarga = 0;
+            this.restokHargaUnit = 'pack';
+            this.restokCatatan = '';
+            if (item) this.pilihBarangRestok(item.id);
+            this.showRestokModal = true;
+            this.$nextTick(() => {
+                if (!item && this.$refs.restokSearch) setTimeout(() => this.$refs.restokSearch && this.$refs.restokSearch.focus(), 180);
+            });
+        },
+
+        closeRestokModal() {
+            this.showRestokModal = false;
+            this.restokSuggestOpen = false;
+        },
+
+        restokOnInput() {
+            this.restokSuggestOpen = true;
+            const b = this.restokBarang;
+            if (b) {
+                const q = String(this.restokQuery || '').trim().toLowerCase();
+                if (q !== String(b.nama || '').toLowerCase() && q !== String(b.kode || '').toLowerCase()) {
+                    this.restokBarangId = null;
+                    this.restokHarga = 0;
+                    this.restokQty = 0;
+                }
+            }
+        },
+
+        pilihBarangRestok(id) {
+            const b = this.barangList.find(x => x.id === id);
+            if (!b) return;
+            const isi = Math.max(1, Number(b.isiPack) || 1);
+            this.restokBarangId = b.id;
+            this.restokQuery = b.nama;
+            this.restokSuggestOpen = false;
+            this.restokQty = 0;
+            this.restokHarga = 0;
+            this.restokQtyUnit = isi > 1 ? 'pack' : 'pcs';
+            this.restokHargaUnit = isi > 1 ? 'pack' : 'pcs';
+        },
+
+        pilihSaranRestokPertama() {
+            if (!this.restokBarang && this.restokSaran.length) this.pilihBarangRestok(this.restokSaran[0].id);
+            else this.restokSuggestOpen = false;
+        },
+
+        setRestokQtyUnit(unit) {
+            if (this.restokQtyUnit === unit) return;
+            const pcs = this.restokQtyPcs;
+            this.restokQtyUnit = unit;
+            this.restokQty = unit === 'pack'
+                ? Math.round((pcs / this.restokIsiPack) * 100) / 100
+                : Math.round(pcs * 100) / 100;
+        },
+
+        setRestokHargaUnit(unit) {
+            if (this.restokHargaUnit === unit) return;
+            const pcs = this.restokHargaPcs;
+            this.restokHargaUnit = unit;
+            this.restokHarga = unit === 'pack'
+                ? Math.round(pcs * this.restokIsiPack)
+                : Math.round(pcs);
+        },
+
+        inputRestokHarga(e) {
+            this.formatRupiahInput(e, this, 'restokHarga');
+        },
+
+        saveRestok() {
+            const b = this.restokBarang;
+            if (!b) {
+                this.notify('Pilih barang terlebih dahulu', 'error');
+                return;
+            }
+            const qtyPcs = this.restokQtyPcs;
+            if (!(qtyPcs > 0)) {
+                this.notify('Jumlah beli harus lebih dari 0', 'error');
+                return;
+            }
+            if (!(this.restokHarga > 0) || !(this.restokHargaPcs > 0)) {
+                this.notify('Harga beli harus lebih dari 0', 'error');
+                return;
+            }
+            const modalBaruPcs = Math.max(0, Math.round(this.restokHargaPcs));
+            const totalBelanja = Math.round(this.restokTotal);
+            const updated = {
+                ...b,
+                stok: Math.max(0, Number(b.stok) || 0) + qtyPcs,
+                hargaBeliPcs: modalBaruPcs
+            };
+            const index = this.barangList.findIndex(x => x.id === b.id);
+            if (index > -1) this.barangList[index] = updated;
+            this.persistBarang();
+
+            const now = new Date();
+            const catatan = String(this.restokCatatan || '').trim();
+            this.pengeluaranList.unshift({
+                id: 'EXP-' + now.getTime(),
+                ts: now.getTime(),
+                waktu: now.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+                ket: 'Restok ' + b.nama + ' (' + this.formatAngkaQty(this.restokQty) + ' ' + this.restokQtyUnit + ')' + (catatan ? ' — ' + catatan : ''),
+                nominal: totalBelanja,
+                kategori: 'Belanja Stok'
+            });
+            this.persistExp();
+            this.showRestokModal = false;
+            this.notify('Stok ' + b.nama + ' bertambah ' + this.formatAngkaQty(qtyPcs) + ' pcs');
         },
 
         hapusBarang(id) {
