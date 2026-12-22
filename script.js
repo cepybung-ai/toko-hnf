@@ -18,7 +18,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.1.6';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
@@ -2794,6 +2794,7 @@ function tokoApp() {
             this.showCloudModal = true;
             this.cloudError = '';
             this.cloudMessage = '';
+            if (!this.cloudIsConnected()) this.cloudTab = 'akun';
             if (!this.cloudForm.storeName) this.cloudForm.storeName = this.storeName;
             if (!this.cloudForm.address) this.cloudForm.address = this.storeAddress;
             if (!this.cloudForm.phone) this.cloudForm.phone = this.storePhone;
@@ -2849,6 +2850,9 @@ function tokoApp() {
                 this.cloudStore = data.store;
                 this.cloudForm.storeKey = data.store.store_key;
                 this.cloudReadOnly = false;
+                this.cloudCursor = 0;
+                this.cloudLastSync = 0;
+                this.cloudLastPushAt = 0;
                 this.persistCloudState();
                 this.cloudReplaceOnPull = true;
                 this.cloudMessage = 'Berhasil masuk akun cloud.';
@@ -3182,6 +3186,27 @@ function tokoApp() {
 
         cloudSelectPlan(plan) {
             this.cloudSelectedPlan = (plan === 'yearly') ? 'yearly' : 'monthly';
+        },
+
+        async cloudNotifyPayment() {
+            if (!this.cloudIsConnected()) { this.cloudError = 'Belum terhubung ke cloud.'; return; }
+            this.cloudBusy = true; this.cloudError = ''; this.cloudMessage = '';
+            try {
+                const amount = (this.cloudSelectedPlan === 'yearly') ? 250000 : 25000;
+                const data = await this.cloudFetch('notify/payment', 'POST', {
+                    plan: this.cloudSelectedPlan,
+                    amount: amount
+                });
+                if (data && data.sent) {
+                    this.cloudMessage = 'Notifikasi pembayaran terkirim ke admin. Tunggu aktivasi max 1x24 jam.';
+                } else {
+                    this.cloudMessage = 'Permintaan tercatat. Notifikasi Telegram belum aktif; admin akan cek manual.';
+                }
+            } catch (e) {
+                this.cloudError = e.message;
+            } finally {
+                this.cloudBusy = false;
+            }
         },
 
         cloudPaymentInfo() {

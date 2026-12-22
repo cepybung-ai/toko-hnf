@@ -1320,7 +1320,8 @@
                                             <div class="text-xs text-muted" x-text="cloudPlanLabel"></div>
                                         </div>
                                         <button type="button" class="btn btn-primary btn-sm" @click="cloudOpen()">
-                                            <i class="fas fa-gear"></i> Kelola Cloud
+                                            <i :class="cloudIsConnected() ? 'fas fa-gear' : 'fas fa-cloud'"></i>
+                                            <span x-text="cloudIsConnected() ? 'Kelola Cloud' : 'Hubungkan ke Cloud'"></span>
                                         </button>
                                     </div>
                                     <div class="text-xs text-muted" x-show="cloudLastSync">
@@ -1459,8 +1460,7 @@
                             <div class="modal-body space-y-4">
                                 <div class="flex gap-2 flex-wrap">
                                     <button type="button" class="btn btn-sm" :class="cloudTab==='akun' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='akun'">Akun</button>
-                                    <button type="button" class="btn btn-sm" :class="cloudTab==='perangkat' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='perangkat'">Hubungkan Perangkat</button>
-                                    <button type="button" class="btn btn-sm" :class="cloudTab==='langganan' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='langganan'">Langganan</button>
+                                    <button type="button" class="btn btn-sm" x-show="cloudIsConnected()" :class="cloudTab==='langganan' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='langganan'">Langganan</button>
                                 </div>
 
                                 <!-- Akun -->
@@ -1479,48 +1479,74 @@
                                         <button type="button" class="btn btn-outline" @click="cloudLogin()" :disabled="cloudBusy">Masuk Akun</button>
                                         <button type="button" class="btn btn-ghost" @click="cloudLogout()" :disabled="cloudBusy">Keluar</button>
                                     </div>
-                                </div>
-
-                                <!-- Perangkat -->
-                                <div x-show="cloudTab==='perangkat'" class="space-y-3">
-                                    <p class="text-sm text-muted">Hubungkan perangkat kasir lain ke toko yang sama.</p>
-                                    <div class="field"><label class="label">Kode Toko</label><input type="text" class="input" x-model="cloudForm.storeKey"></div>
-                                    <div class="field"><label class="label">ID Pengguna</label><input type="text" class="input" x-model="cloudForm.userId"></div>
-                                    <div class="field"><label class="label">PIN</label><div class="flex gap-2"><input :type="cloudShowPin ? 'text' : 'password'" class="input" x-model="cloudForm.pin"><button type="button" class="btn btn-ghost btn-sm" @click="cloudShowPin=!cloudShowPin" :aria-label="cloudShowPin ? 'Sembunyikan PIN' : 'Lihat PIN'"><svg x-show="!cloudShowPin" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><svg x-show="cloudShowPin" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg></button></div></div>
-                                    <button type="button" class="btn btn-primary" @click="cloudDeviceLogin()" :disabled="cloudBusy">Hubungkan Perangkat</button>
+                                    <p class="text-xs text-muted">Untuk perangkat baru, cukup masuk dengan email dan kata sandi. Data toko akan otomatis menyesuaikan.</p>
                                 </div>
 
                                 <!-- Langganan -->
                                 <div x-show="cloudTab==='langganan'" class="space-y-3">
-                                    <div class="text-sm">Status: <b x-text="cloudPlanLabel"></b></div>
-                                    <div class="text-xs text-muted" x-show="cloudStore">Toko: <span x-text="cloudStore.name"></span></div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="text-sm">Status: <b x-text="cloudPlanLabel"></b></div>
+                                        <div class="text-xs text-muted" x-show="cloudStore">Toko: <span x-text="cloudStore.name"></span></div>
+                                    </div>
                                     <template x-if="cloudStore && cloudStore.subscription">
                                         <div class="text-xs text-muted">
                                             Berakhir: <span x-text="cloudStore.subscription.ends_at || '-' "></span>
                                         </div>
                                     </template>
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <button type="button" class="card card-pad text-left" :style="cloudSelectedPlan==='monthly' ? 'border:2px solid var(--primary)' : ''" @click="cloudSelectPlan('monthly')">
-                                            <div class="text-sm font-semibold">Bulanan</div>
-                                            <div class="text-xs text-muted">30 hari</div>
-                                            <div class="text-base font-bold mt-1">Rp25.000</div>
-                                        </button>
-                                        <button type="button" class="card card-pad text-left" :style="cloudSelectedPlan==='yearly' ? 'border:2px solid var(--primary)' : ''" @click="cloudSelectPlan('yearly')">
-                                            <div class="text-sm font-semibold">Tahunan</div>
-                                            <div class="text-xs text-muted">365 hari</div>
-                                            <div class="text-base font-bold mt-1">Rp250.000</div>
-                                        </button>
-                                    </div>
-                                    <div class="card card-pad" style="background:var(--bg-alt)">
-                                        <div class="text-sm font-semibold mb-2">Info Pembayaran</div>
-                                        <div class="text-xs space-y-1">
-                                            <div>Paket dipilih: <b x-text="cloudSelectedPlan==='yearly' ? 'Tahunan' : 'Bulanan'"></b></div>
-                                            <div>Transfer ke <b>bluAccount 003913400778</b> a.n. <b>CEPI ANANDA</b></div>
-                                            <div>Nominal: <b x-text="cloudSelectedPlan==='yearly' ? 'Rp250.000' : 'Rp25.000'"></b> + kode unik</div>
-                                            <div>Kirim bukti ke WhatsApp <b>087875041643</b> beserta email akun.</div>
-                                            <div>Aktivasi paling lama 1x24 jam.</div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <!-- Paket Bulanan -->
+                                        <div class="card card-pad text-left" :style="cloudSelectedPlan==='monthly' ? 'border:2px solid var(--primary)' : ''">
+                                            <div class="text-sm font-semibold">Paket Bulanan</div>
+                                            <div class="text-3xl font-extrabold mt-1" style="color:var(--primary)">Rp25.000</div>
+                                            <div class="text-xs text-muted mt-1">Masa aktif 30 hari</div>
+                                            <ul class="text-xs space-y-1 mt-3" style="list-style:none;padding:0">
+                                                <li><i class="fas fa-check text-success"></i> Sinkron data antar perangkat</li>
+                                                <li><i class="fas fa-check text-success"></i> Perangkat tanpa batas</li>
+                                                <li><i class="fas fa-check text-success"></i> Penyimpanan cloud</li>
+                                                <li><i class="fas fa-check text-success"></i> Backup & pemulihan data</li>
+                                            </ul>
+                                            <button type="button" class="btn btn-primary btn-sm btn-block mt-3" @click="cloudSelectPlan('monthly')">Pilih Bulanan</button>
+                                        </div>
+                                        <!-- Paket Tahunan -->
+                                        <div class="card card-pad text-left" :style="cloudSelectedPlan==='yearly' ? 'border:2px solid var(--primary)' : ''">
+                                            <div class="text-sm font-semibold">Paket Tahunan</div>
+                                            <div class="text-3xl font-extrabold mt-1" style="color:var(--primary)">Rp250.000</div>
+                                            <div class="text-xs text-muted mt-1">Masa aktif 365 hari</div>
+                                            <ul class="text-xs space-y-1 mt-3" style="list-style:none;padding:0">
+                                                <li><i class="fas fa-check text-success"></i> Semua fitur paket bulanan</li>
+                                                <li><i class="fas fa-check text-success"></i> Hemat 2 bulan (vs bulanan)</li>
+                                                <li><i class="fas fa-check text-success"></i> Prioritas aktivasi</li>
+                                                <li><i class="fas fa-check text-success"></i> Dukungan penuh 1 tahun</li>
+                                            </ul>
+                                            <button type="button" class="btn btn-primary btn-sm btn-block mt-3" @click="cloudSelectPlan('yearly')">Pilih Tahunan</button>
                                         </div>
                                     </div>
+
+                                    <!-- Pembayaran -->
+                                    <div class="card card-pad" style="background:var(--bg-alt)">
+                                        <div class="text-sm font-semibold mb-2">Pembayaran</div>
+                                        <div class="text-xs text-muted mb-2">Paket dipilih: <b x-text="cloudSelectedPlan==='yearly' ? 'Tahunan' : 'Bulanan'"></b></div>
+                                        <div class="text-2xl font-extrabold" style="color:var(--primary)">
+                                            <span x-text="cloudSelectedPlan==='yearly' ? 'Rp250.000' : 'Rp25.000'"></span>
+                                        </div>
+                                        <div class="text-xs text-muted mt-1">Nominal transfer hari ini (tambahkan kode unik 3 digit)</div>
+                                        <img class="mx-auto mt-3 rounded" width="160" height="160" alt="QR Pembayaran" onerror="this.style.display='none'" :src="'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent('TokoCetak Cloud\nRek 003913400778 a.n. CEPI ANANDA\nNominal: ' + (cloudSelectedPlan==='yearly' ? '250000' : '25000') + '\nEmail: ' + (cloudAccountEmail || ''))">
+                                        <div class="text-xs space-y-1 mt-3">
+                                            <div>Transfer ke <b>bluAccount 003913400778</b></div>
+                                            <div>a.n. <b>CEPI ANANDA</b></div>
+                                            <div>Kirim bukti ke WhatsApp <b>087875041643</b> beserta email akun.</div>
+                                            <div>Aktivasi paling lama 1x24 jam.</div>
+                                            <div style="color:var(--danger)">Lakukan transfer hari ini agar aktivasi cepat.</div>
+                                        </div>
+                                        <div class="flex flex-wrap gap-2 mt-3">
+                                            <button type="button" class="btn btn-primary btn-sm" @click="cloudNotifyPayment()" :disabled="cloudBusy">Konfirmasi Pembayaran</button>
+                                            <button type="button" class="btn btn-outline btn-sm" @click="navigator.clipboard && navigator.clipboard.writeText('003913400778').then(()=>cloudMessage='Nomor rekening disalin.')">Salin No. Rekening</button>
+                                            <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" :href="'https://wa.me/6287875041643?text=' + encodeURIComponent('Halo, saya sudah transfer untuk aktivasi TokoCetak Cloud. Email akun: ' + (cloudAccountEmail||'') + ', paket: ' + (cloudSelectedPlan==='yearly'?'Tahunan':'Bulanan') + '. Berikut bukti transfer.')">Kirim Bukti WA</a>
+                                            <button type="button" class="btn btn-ghost btn-sm" @click="cloudRefreshMe()" :disabled="cloudBusy">Cek Status</button>
+                                        </div>
+                                    </div>
+
                                     <div class="text-xs" x-show="cloudReadOnly" style="color:var(--danger)">Langganan habis: aplikasi baca-saja.</div>
                                 </div>
 
