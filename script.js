@@ -162,6 +162,8 @@ function tokoApp() {
         showCloudModal: false,
         cloudTab: 'akun',
         cloudLastSync: 0,
+        cloudCursor: 0,
+        cloudLastPushAt: 0,
         cloudSyncStatus: '',
         cloudReadOnly: false,
         cloudForm: {
@@ -1475,9 +1477,11 @@ function tokoApp() {
            PERSISTENSI
            ===================================================== */
         persistBarang() {
-            this.barangList = (this.barangList || []).map(b => ({ ...b, updatedAt: (b.updatedAt ? b.updatedAt : Date.now()) }));
-            // tandai pembaruan saat ada perubahan stok
-            this.barangList = this.barangList.map(b => ({ ...b, updatedAt: Date.now() }));
+            // Jangan menandai semua produk diperbarui; updatedAt diubah hanya saat produk benar-benar berubah.
+            this.barangList = (this.barangList || []).map(b => ({
+                ...b,
+                updatedAt: (typeof b.updatedAt === 'number' && b.updatedAt > 0) ? b.updatedAt : 0
+            }));
             localStorage.setItem(HNF.barang, JSON.stringify(this.barangList));
         },
         persistTrx() { localStorage.setItem(HNF.trx, JSON.stringify(this.transaksiList)); },
@@ -1837,7 +1841,7 @@ function tokoApp() {
             this.cart.forEach(c => {
                 if (c.qtyPcsPotong > 0) {
                     const barang = this.barangList.find(b => b.id === c.id);
-                    if (barang) barang.stok = Math.max(0, barang.stok - (c.qty * c.qtyPcsPotong));
+                    if (barang) { barang.stok = Math.max(0, barang.stok - (c.qty * c.qtyPcsPotong)); barang.updatedAt = Date.now(); }
                 }
             });
 
@@ -2097,7 +2101,8 @@ function tokoApp() {
                 hargaJualPcs: this.jualPcs ? Math.max(0, Number(f.hargaJualPcs) || 0) : 0,
                 hargaJualPack: Math.max(0, Number(f.hargaJualPack) || 0),
                 isiPack: isiPack,
-                isiDus: isiDus
+                isiDus: isiDus,
+                updatedAt: Date.now()
             };
 
             if (this.isEditBarang) {
@@ -2355,7 +2360,8 @@ function tokoApp() {
             const updated = {
                 ...b,
                 stok: Math.max(0, Number(b.stok) || 0) + qtyPcs,
-                hargaBeliPcs: modalBaruPcs
+                hargaBeliPcs: modalBaruPcs,
+                updatedAt: Date.now()
             };
             const index = this.barangList.findIndex(x => x.id === b.id);
             if (index > -1) this.barangList[index] = updated;
@@ -2509,6 +2515,7 @@ function tokoApp() {
 
             user.nama = nama;
             if (pin) user.pin = pin;
+            user.updatedAt = Date.now();
             this.currentUser = this.toSessionUser(user);
             this.persistUsers();
             this.showProfileModal = false;
@@ -2579,6 +2586,7 @@ function tokoApp() {
                 user.role = f.role === 'admin' ? 'admin' : 'kasir';
                 user.aktif = !!f.aktif;
                 if (pin) user.pin = pin;
+                user.updatedAt = Date.now();
 
                 if (user.id === this.currentUserId) {
                     this.currentUser = this.toSessionUser(user);
@@ -2594,7 +2602,8 @@ function tokoApp() {
                     role: f.role === 'admin' ? 'admin' : 'kasir',
                     pin: pin,
                     aktif: f.aktif !== false,
-                    createdAt: Date.now()
+                    createdAt: Date.now(),
+                    updatedAt: Date.now()
                 };
                 this.users.push(user);
             }
@@ -2699,6 +2708,8 @@ function tokoApp() {
                 this.cloudDeviceId = s.cloudDeviceId || '';
                 this.cloudStore = s.cloudStore || null;
                 this.cloudLastSync = s.cloudLastSync || 0;
+                this.cloudCursor = s.cloudCursor || 0;
+                this.cloudLastPushAt = s.cloudLastPushAt || 0;
                 this.cloudReadOnly = !!s.cloudReadOnly;
                 if (s.cloudForm && typeof s.cloudForm === 'object') {
                     this.cloudForm = { ...this.cloudForm, ...s.cloudForm };
@@ -2717,6 +2728,8 @@ function tokoApp() {
                     cloudDeviceId: this.cloudDeviceId,
                     cloudStore: this.cloudStore,
                     cloudLastSync: this.cloudLastSync,
+                    cloudCursor: this.cloudCursor,
+                    cloudLastPushAt: this.cloudLastPushAt,
                     cloudReadOnly: this.cloudReadOnly,
                     cloudForm: this.cloudForm
                 }));
@@ -2885,6 +2898,8 @@ function tokoApp() {
                 this.cloudStore = null;
                 this.cloudReadOnly = false;
                 this.cloudLastSync = 0;
+                this.cloudCursor = 0;
+                this.cloudLastPushAt = 0;
                 this.persistCloudState();
                 this.cloudMessage = 'Keluar dari cloud.';
                 this.cloudBusy = false;
@@ -2912,7 +2927,11 @@ function tokoApp() {
         },
 
         cloudBuildPushPayload() {
-            const barang = (this.barangList || []).map(b => ({
+            const lastPush = this.cloudLastPushAt || 0;
+            const sendAll = lastPush === 0;
+            const barang = (this.barangList || [])
+                .filter(b => sendAll || (Number(b.updatedAt) || 0) > lastPush)
+                .map(b => ({
                 id: String(b.id),
                 kode: b.kode || '',
                 nama: b.nama || '',
@@ -2927,7 +2946,9 @@ function tokoApp() {
                 updatedAt: Number(b.updatedAt) || (this.cloudLastSync ? Date.now() : 0)
             }));
 
-            const users = (this.users || []).map(u => ({
+            const users = (this.users || [])
+                .filter(u => sendAll || (Number(u.updatedAt) || 0) > lastPush)
+                .map(u => ({
                 id: String(u.id),
                 nama: u.nama || '',
                 role: u.role === 'admin' ? 'admin' : 'kasir',
@@ -2937,7 +2958,9 @@ function tokoApp() {
                 pin: String(u.pin || '')
             }));
 
-            const transactions = (this.transaksiList || []).map(t => ({
+            const transactions = (this.transaksiList || [])
+                .filter(t => sendAll || (Number(t.ts) || 0) > lastPush)
+                .map(t => ({
                 id: String(t.id),
                 ts: Number(t.ts) || Date.now(),
                 waktu: t.waktu || '',
@@ -2955,7 +2978,9 @@ function tokoApp() {
                 demo: !!t.demo
             }));
 
-            const expenses = (this.pengeluaranList || []).map(e => ({
+            const expenses = (this.pengeluaranList || [])
+                .filter(e => sendAll || (Number(e.ts) || 0) > lastPush)
+                .map(e => ({
                 id: String(e.id),
                 ts: Number(e.ts) || Date.now(),
                 waktu: e.waktu || '',
@@ -2990,6 +3015,8 @@ function tokoApp() {
                     this.cloudStore.subscription = data.subscription;
                 }
                 this.cloudLastSync = Date.now();
+                this.cloudLastPushAt = Date.now();
+                if (data && data.cursor) this.cloudCursor = data.cursor;
                 this.cloudReadOnly = false;
                 this.persistCloudState();
                 this.cloudSyncStatus = 'Unggah selesai.';
@@ -3016,8 +3043,7 @@ function tokoApp() {
             if (!this.cloudToken() || !this.cloudStore) { this.cloudError = 'Belum terhubung ke cloud.'; return; }
             this.cloudBusy = true; this.cloudError = ''; this.cloudSyncStatus = 'Mengunduh...';
             try {
-                let cursor = this.cloudLastSync ? 0 : 0; // selalu mulai dari 0 untuk menyamakan data awal
-                // Gunakan cursor 0 agar perangkat baru menerima seluruh data
+                let cursor = this.cloudCursor || 0;
                 let hasMore = true;
                 while (hasMore) {
                     const data = await this.cloudFetch('sync/pull?since=' + cursor, 'GET');
@@ -3094,6 +3120,7 @@ function tokoApp() {
                     this.cloudReadOnly = false;
                 }
                 this.cloudLastSync = Date.now();
+                this.cloudCursor = cursor || this.cloudCursor;
                 this.persistCloudState();
                 this.cloudSyncStatus = 'Unduh selesai.';
                 this.cloudMessage = 'Data cloud berhasil dimuat ke perangkat.';
