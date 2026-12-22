@@ -18,7 +18,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.1.8';
+const APP_VERSION = '1.1.9';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
@@ -164,6 +164,7 @@ function tokoApp() {
         cloudLastSync: 0,
         cloudCursor: 0,
         cloudLastPushAt: 0,
+        cloudSettingsDirty: true,
         cloudReplaceOnPull: false,
         _cloudReplaceActive: false,
         _cloudProductsCleared: false,
@@ -2653,6 +2654,8 @@ function tokoApp() {
         saveSettings() {
             if (this.cloudIsConnected() && this.cloudReadOnly) { this.notify('Langganan cloud habis. Aplikasi baca-saja.', 'error'); return; }
             this.persistSettings();
+            this.cloudSettingsDirty = true;
+            this.persistCloudState();
             this.notify('Pengaturan toko disimpan');
         },
 
@@ -2720,6 +2723,7 @@ function tokoApp() {
                 this.cloudLastSync = s.cloudLastSync || 0;
                 this.cloudCursor = s.cloudCursor || 0;
                 this.cloudLastPushAt = s.cloudLastPushAt || 0;
+                this.cloudSettingsDirty = (s.cloudSettingsDirty !== false);
                 this.cloudReadOnly = !!s.cloudReadOnly;
                 if (s.cloudForm && typeof s.cloudForm === 'object') {
                     this.cloudForm = { ...this.cloudForm, ...s.cloudForm };
@@ -2740,6 +2744,7 @@ function tokoApp() {
                     cloudLastSync: this.cloudLastSync,
                     cloudCursor: this.cloudCursor,
                     cloudLastPushAt: this.cloudLastPushAt,
+                    cloudSettingsDirty: this.cloudSettingsDirty,
                     cloudReadOnly: this.cloudReadOnly,
                     cloudForm: this.cloudForm
                 }));
@@ -3022,7 +3027,9 @@ function tokoApp() {
                 updatedAt: Date.now()
             };
 
-            return { users, products: barang, stock_moves: [], transactions, expenses, settings };
+            const payload = { users, products: barang, stock_moves: [], transactions, expenses };
+            if (sendAll || this.cloudSettingsDirty) payload.settings = settings;
+            return payload;
         },
 
         async cloudPush(silent = false) {
@@ -3038,6 +3045,7 @@ function tokoApp() {
                 }
                 this.cloudLastSync = Date.now();
                 this.cloudLastPushAt = Date.now();
+                this.cloudSettingsDirty = false;
                 if (data && data.cursor) this.cloudCursor = data.cursor;
                 this.cloudReadOnly = false;
                 this.persistCloudState();
@@ -3195,7 +3203,7 @@ function tokoApp() {
                 if (!this.cloudToken() || !this.cloudStore) return;
                 if (this.cloudBusy) return;
                 this.cloudSync(true);
-            }, 5000);
+            }, 15000);
         },
 
         cloudStopAutoSync() {
