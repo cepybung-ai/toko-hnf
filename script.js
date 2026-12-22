@@ -17,12 +17,33 @@ const HNF = {
     session: 'toko_hnf_session'
 };
 
+/* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
+const APP_VERSION = '1.0.0';
+
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
 /* Instance kamera scanner (di luar state reaktif Alpine) */
 let hnfScanInstance = null;
 let hnfScanStarting = false;
 let hnfScanCleanup = Promise.resolve();
+
+/* Pendaftaran service worker & status muat ulang (di luar state reaktif Alpine) */
+let hnfSwReg = null;
+let hnfReloading = false;
+
+/* Bandingkan versi "x.y.z": true bila remote lebih baru dari local */
+function hnfIsNewerVersion(remote, local) {
+    const a = String(remote || '').split('.').map(n => parseInt(n, 10) || 0);
+    const b = String(local || '').split('.').map(n => parseInt(n, 10) || 0);
+    const len = Math.max(a.length, b.length);
+    for (let i = 0; i < len; i++) {
+        const x = a[i] || 0;
+        const y = b[i] || 0;
+        if (x > y) return true;
+        if (x < y) return false;
+    }
+    return false;
+}
 
 function tokoApp() {
     const defaultBarang = [
@@ -123,6 +144,9 @@ function tokoApp() {
         showSuccess: false,
         confirmDialog: { open: false, title: '', message: '' },
         toast: { show: false, message: '', type: 'success' },
+        updateInfo: { show: false, version: '', catatan: '' },
+        updateBusy: false,
+        updateDismissed: false,
         expForm: { ket: '', nominal: '', kategori: 'Operasional' },
         lastTrx: { waktu: '', kasir: '', items: [], subtotal: 0, diskon: 0, diskonTipe: null, diskonNilai: 0, total: 0, bayar: 0, kembalian: 0 },
 
@@ -162,6 +186,147 @@ function tokoApp() {
             this.$watch('laporanPeriode', () => this.$nextTick(() => this.renderCharts()));
 
             this.$nextTick(() => setTimeout(() => this.renderCharts(), 150));
+
+            this.initUpdater();
+        },
+
+        /* =====================================================
+           SERVICE WORKER & PEMBERITAHUAN VERSI BARU
+           ===================================================== */
+        initUpdater() {
+            // Daftarkan service worker (hanya jalan di HTTPS atau localhost)
+            if ('serviceWorker' in navigator) {
+                const register = () => {
+                    navigator.serviceWorker.register('./sw.js', { scope: './' })
+                        .then((reg) => { hnfSwReg = reg; })
+                        .catch(() => { /* mode file:// atau browser lama: abaikan */ });
+                };
+                if (document.readyState === 'complete') register();
+                else window.addEventListener('load', register, { once: true });
+            }
+
+            const runCheck = () => {
+                if (navigator.onLine === false) return;
+                this.checkForUpdate();
+            };
+
+            // Cek saat aplikasi dibuka, saat tab aktif lagi, saat internet kembali, dan tiap 30 menit
+            setTimeout(runCheck, 800);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') runCheck();
+            });
+            window.addEventListener('online', runCheck);
+            setInterval(runCheck, 30 * 60 * 1000);
+        },
+
+        async checkForUpdate() {
+            if (navigator.onLine === false || this.updateDismissed) return;
+            try {
+                // Pakai penanda waktu supaya tidak tertahan cache browser/CDN
+                const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) return;
+                const info = await res.json();
+                if (!info || !info.version) return;
+                if (!hnfIsNewerVersion(info.version, APP_VERSION)) return;
+                this.updateInfo = {
+                    show: true,
+                    version: String(info.version),
+                    catatan: info.catatan ? String(info.catatan) : ''
+                };
+            } catch (e) { /* offline atau jaringan gagal: coba lagi nanti */ }
+        },
+
+        dismissUpdate() {
+            // Sembunyikan sampai aplikasi dibuka ulang
+            this.updateDismissed = true;
+            this.updateInfo.show = false;
+        },
+
+        async applyUpdate() {
+            if (this.updateBusy) return;
+
+            // Jangan muat ulang saat ada transaksi/formulir yang belum selesai
+            const busyModal = this.showSuccess || this.showBarangModal || this.showRestokModal || this.showProfileModal
+                || this.showUserModal || this.showScanModal || this.showJasaModal || this.showFotoModal || this.confirmDialog.open;
+            if (busyModal) {
+                this.notify('Selesaikan transaksi atau tutup formulir dulu sebelum memperbarui', 'info');
+                return;
+            }
+
+            this.updateBusy = true;
+            this.updateInfo.show = false;
+
+            // Pastikan semua data sudah tersimpan di perangkat sebelum muat ulang
+            try {
+                this.persistBarang();
+                this.persistTrx();
+                this.persistExp();
+                this.persistUsers();
+                this.persistSettings();
+            } catch (e) { /* abaikan */ }
+
+            const targetVersion = this.updateInfo.version || '';
+            const reload = () => {
+                if (hnfReloading) return;
+                hnfReloading = true;
+                try {
+                    const url = new URL(location.href);
+                    url.searchParams.set('v', targetVersion || String(Date.now()));
+                    location.replace(url.toString());
+                } catch (e) {
+                    location.reload();
+                }
+            };
+
+            try {
+                if ('serviceWorker' in navigator) {
+                    let reg = hnfSwReg || await navigator.serviceWorker.getRegistration();
+                    if (reg) {
+                        // Cari service worker baru (sw.js berubah karena SW_VERSION naik)
+                        try { await reg.update(); } catch (e) { /* abaikan */ }
+                        let worker = reg.waiting || reg.installing || null;
+
+                        if (!worker) {
+                            // Belum ada service worker baru (mis. SW_VERSION lupa dinaikkan).
+                            // Daftarkan ulang dengan penanda versi agar browser memasang service worker baru.
+                            try {
+                                reg = await navigator.serviceWorker.register(
+                                    './sw.js?v=' + encodeURIComponent(targetVersion || String(Date.now())),
+                                    { scope: './', updateViaCache: 'none' }
+                                );
+                                worker = reg.installing || reg.waiting || null;
+                            } catch (e) { /* abaikan */ }
+                        }
+
+                        if (worker) {
+                            if (worker.state === 'installing') {
+                                await new Promise((resolve) => {
+                                    const timer = setTimeout(resolve, 6000);
+                                    const done = () => {
+                                        if (worker.state !== 'installing') {
+                                            clearTimeout(timer);
+                                            worker.removeEventListener('statechange', done);
+                                            resolve();
+                                        }
+                                    };
+                                    worker.addEventListener('statechange', done);
+                                });
+                                worker = reg.waiting || worker;
+                            }
+                            if (worker && worker.state === 'installed') {
+                                // Service worker baru siap: minta aktif, lalu muat ulang setelah mengambil alih
+                                navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+                                worker.postMessage({ type: 'SKIP_WAITING' });
+                                setTimeout(reload, 3000);
+                                return;
+                            }
+                        }
+                    }
+                }
+            } catch (e) { /* abaikan, tetap muat ulang */ }
+
+            // Tidak ada service worker baru: muat ulang langsung
+            setTimeout(reload, 30);
         },
 
         bootstrapData() {
