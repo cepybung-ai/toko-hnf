@@ -222,6 +222,7 @@ function tokoApp() {
 
             if (this.cloudToken()) {
                 this.cloudRefreshMe();
+                if (navigator.onLine) this.cloudSync();
             }
             window.addEventListener('online', () => {
                 if (this.cloudToken() && navigator.onLine) this.cloudSync();
