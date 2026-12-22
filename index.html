@@ -1531,7 +1531,16 @@
                                             <span x-text="cloudSelectedPlan==='yearly' ? 'Rp250.000' : 'Rp25.000'"></span>
                                         </div>
                                         <div class="text-xs text-muted mt-1">Nominal transfer hari ini (tambahkan kode unik 3 digit)</div>
-                                        <img class="mx-auto mt-3 rounded" width="160" height="160" alt="QR Pembayaran" onerror="this.style.display='none'" :src="'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent('TokoCetak Cloud\nRek 003913400778 a.n. CEPI ANANDA\nNominal: ' + (cloudSelectedPlan==='yearly' ? '250000' : '25000') + '\nEmail: ' + (cloudAccountEmail || ''))">
+                                        <div class="text-xs space-y-1 mt-2" style="text-align:left">
+                                            <div><b>Cara transfer:</b></div>
+                                            <div>1. Buka aplikasi m-banking / e-wallet Anda.</div>
+                                            <div>2. Pilih transfer ke rekening bank lain / antar bank.</div>
+                                            <div>3. Masukkan nomor rekening <b>003913400778</b> (bluAccount) a.n. <b>CEPI ANANDA</b>.</div>
+                                            <div>4. Masukkan nominal sesuai paket yang dipilih (tambahkan kode unik 3 digit agar mudah dicek).</div>
+                                            <div>5. Selesaikan transfer dan simpan bukti transaksi.</div>
+                                            <div>6. Kirim bukti + email akun ke WhatsApp <b>087875041643</b>.</div>
+                                            <div>7. Aktivasi paling lama 1x24 jam.</div>
+                                        </div>
                                         <div class="text-xs space-y-1 mt-3">
                                             <div>Transfer ke <b>bluAccount 003913400778</b></div>
                                             <div>a.n. <b>CEPI ANANDA</b></div>
