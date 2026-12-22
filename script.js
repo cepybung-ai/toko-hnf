@@ -18,7 +18,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
@@ -147,6 +147,28 @@ function tokoApp() {
         updateInfo: { show: false, version: '', catatan: '' },
         updateBusy: false,
         updateDismissed: false,
+
+        /* ---------- Mode Cloud (TokoCetak Cloud) ---------- */
+        cloudApiUrl: 'https://apps.co-id.id/cloud/api',
+        cloudAccountToken: '',
+        cloudAccountEmail: '',
+        cloudAccountName: '',
+        cloudDeviceToken: '',
+        cloudDeviceId: '',
+        cloudStore: null,
+        cloudBusy: false,
+        cloudError: '',
+        cloudMessage: '',
+        showCloudModal: false,
+        cloudTab: 'akun',
+        cloudLastSync: 0,
+        cloudSyncStatus: '',
+        cloudReadOnly: false,
+        cloudForm: {
+            email: '', password: '', nama: '', storeName: '', address: '', phone: '',
+            adminPin: '123', kasirPin: '', kasirName: 'Kasir Toko',
+            storeKey: '', userId: 'user-admin', pin: ''
+        },
         expForm: { ket: '', nominal: '', kategori: 'Operasional' },
         lastTrx: { waktu: '', kasir: '', items: [], subtotal: 0, diskon: 0, diskonTipe: null, diskonNilai: 0, total: 0, bayar: 0, kembalian: 0 },
 
@@ -188,6 +210,13 @@ function tokoApp() {
             this.$nextTick(() => setTimeout(() => this.renderCharts(), 150));
 
             this.initUpdater();
+
+            if (this.cloudToken()) {
+                this.cloudRefreshMe();
+            }
+            window.addEventListener('online', () => {
+                if (this.cloudToken() && navigator.onLine) this.cloudSync();
+            });
         },
 
         /* =====================================================
@@ -353,6 +382,8 @@ function tokoApp() {
                 this.storeFooter = settings.storeFooter ?? this.storeFooter;
                 this.fiturDiskon = settings.fiturDiskon !== false;
             }
+
+            this.cloudLoadState();
 
             const users = this.loadJSON(HNF.users, null);
             if (Array.isArray(users) && users.length) {
@@ -1443,7 +1474,12 @@ function tokoApp() {
         /* =====================================================
            PERSISTENSI
            ===================================================== */
-        persistBarang() { localStorage.setItem(HNF.barang, JSON.stringify(this.barangList)); },
+        persistBarang() {
+            this.barangList = (this.barangList || []).map(b => ({ ...b, updatedAt: (b.updatedAt ? b.updatedAt : Date.now()) }));
+            // tandai pembaruan saat ada perubahan stok
+            this.barangList = this.barangList.map(b => ({ ...b, updatedAt: Date.now() }));
+            localStorage.setItem(HNF.barang, JSON.stringify(this.barangList));
+        },
         persistTrx() { localStorage.setItem(HNF.trx, JSON.stringify(this.transaksiList)); },
         persistExp() { localStorage.setItem(HNF.exp, JSON.stringify(this.pengeluaranList)); },
 
@@ -1784,6 +1820,10 @@ function tokoApp() {
 
         prosesTransaksi() {
             if (!this.cart.length) return;
+            if (this.cloudIsConnected() && this.cloudReadOnly) {
+                this.notify('Langganan cloud habis. Aplikasi baca-saja.', 'error');
+                return;
+            }
             const subtotal = this.cartSubtotal;
             const diskon = this.diskonNominal;
             const total = this.cartTotal;
@@ -2033,6 +2073,7 @@ function tokoApp() {
         },
 
         saveBarang() {
+            if (this.cloudIsConnected() && this.cloudReadOnly) { this.notify('Langganan cloud habis. Aplikasi baca-saja.', 'error'); return; }
             const f = this.barangForm;
             if (!String(f.nama || '').trim()) {
                 this.notify('Nama barang wajib diisi', 'error');
@@ -2294,6 +2335,7 @@ function tokoApp() {
         },
 
         saveRestok() {
+            if (this.cloudIsConnected() && this.cloudReadOnly) { this.notify('Langganan cloud habis. Aplikasi baca-saja.', 'error'); return; }
             const b = this.restokBarang;
             if (!b) {
                 this.notify('Pilih barang terlebih dahulu', 'error');
@@ -2590,6 +2632,7 @@ function tokoApp() {
            PENGATURAN & DATA
            ===================================================== */
         saveSettings() {
+            if (this.cloudIsConnected() && this.cloudReadOnly) { this.notify('Langganan cloud habis. Aplikasi baca-saja.', 'error'); return; }
             this.persistSettings();
             this.notify('Pengaturan toko disimpan');
         },
@@ -2635,6 +2678,461 @@ function tokoApp() {
                 localStorage.setItem(HNF.seeded, '1');
                 location.reload();
             });
+        },
+
+        /* =====================================================
+           MODE CLOUD (TokoCetak Cloud)
+           ===================================================== */
+        cloudStorageKey() { return 'toko_hnf_cloud'; },
+
+        cloudLoadState() {
+            try {
+                const raw = localStorage.getItem(this.cloudStorageKey());
+                if (!raw) return;
+                const s = JSON.parse(raw);
+                if (!s || typeof s !== 'object') return;
+                this.cloudApiUrl = s.cloudApiUrl || this.cloudApiUrl;
+                this.cloudAccountToken = s.cloudAccountToken || '';
+                this.cloudAccountEmail = s.cloudAccountEmail || '';
+                this.cloudAccountName = s.cloudAccountName || '';
+                this.cloudDeviceToken = s.cloudDeviceToken || '';
+                this.cloudDeviceId = s.cloudDeviceId || '';
+                this.cloudStore = s.cloudStore || null;
+                this.cloudLastSync = s.cloudLastSync || 0;
+                this.cloudReadOnly = !!s.cloudReadOnly;
+                if (s.cloudForm && typeof s.cloudForm === 'object') {
+                    this.cloudForm = { ...this.cloudForm, ...s.cloudForm };
+                }
+            } catch (e) { /* abaikan */ }
+        },
+
+        persistCloudState() {
+            try {
+                localStorage.setItem(this.cloudStorageKey(), JSON.stringify({
+                    cloudApiUrl: this.cloudApiUrl,
+                    cloudAccountToken: this.cloudAccountToken,
+                    cloudAccountEmail: this.cloudAccountEmail,
+                    cloudAccountName: this.cloudAccountName,
+                    cloudDeviceToken: this.cloudDeviceToken,
+                    cloudDeviceId: this.cloudDeviceId,
+                    cloudStore: this.cloudStore,
+                    cloudLastSync: this.cloudLastSync,
+                    cloudReadOnly: this.cloudReadOnly,
+                    cloudForm: this.cloudForm
+                }));
+            } catch (e) { /* abaikan */ }
+        },
+
+        cloudToken() {
+            return this.cloudDeviceToken || this.cloudAccountToken || '';
+        },
+
+        cloudIsConnected() {
+            return !!(this.cloudStore && this.cloudToken());
+        },
+
+        get cloudSubscription() {
+            return this.cloudStore && this.cloudStore.subscription ? this.cloudStore.subscription : null;
+        },
+
+        get cloudPlanLabel() {
+            const s = this.cloudSubscription;
+            if (!s) return 'Belum terhubung';
+            const plan = this.cloudStore.plan || 'trial';
+            const map = { trial: 'Trial', monthly: 'Bulanan', yearly: 'Tahunan' };
+            return (map[plan] || plan) + (s.days_left != null ? ' · ' + s.days_left + ' hari' : '');
+        },
+
+        async cloudFetch(action, method, body, token) {
+            const t = (token === false) ? '' : (token || this.cloudToken());
+            const url = String(this.cloudApiUrl).replace(/\/$/, '') + '/index.php?action=' + encodeURIComponent(action);
+            const opts = { method: method || 'GET', headers: {} };
+            if (body !== null && body !== undefined) {
+                opts.headers['Content-Type'] = 'application/json';
+                opts.body = JSON.stringify(body);
+            }
+            if (t) opts.headers.Authorization = 'Bearer ' + t;
+            const res = await fetch(url, opts);
+            let json = null;
+            try { json = await res.json(); } catch (e) { json = { ok: false, error: { message: 'Respon server tidak valid' } }; }
+            if (!res.ok || !json || json.ok !== true) {
+                const err = (json && json.error && json.error.message) ? json.error.message : ('HTTP ' + res.status);
+                const e = new Error(err);
+                e.code = json && json.error ? json.error.code : '';
+                e.data = json ? json.data : null;
+                throw e;
+            }
+            return json.data;
+        },
+
+        cloudOpen() {
+            this.showCloudModal = true;
+            this.cloudError = '';
+            this.cloudMessage = '';
+            if (!this.cloudForm.storeName) this.cloudForm.storeName = this.storeName;
+            if (!this.cloudForm.address) this.cloudForm.address = this.storeAddress;
+            if (!this.cloudForm.phone) this.cloudForm.phone = this.storePhone;
+        },
+
+        cloudClose() {
+            this.showCloudModal = false;
+        },
+
+        async cloudRegister() {
+            this.cloudBusy = true; this.cloudError = ''; this.cloudMessage = '';
+            try {
+                if (!this.cloudForm.email || !this.cloudForm.password || !this.cloudForm.storeName) {
+                    throw new Error('Email, kata sandi, dan nama toko wajib diisi.');
+                }
+                const data = await this.cloudFetch('register', 'POST', {
+                    email: this.cloudForm.email.trim(),
+                    password: this.cloudForm.password,
+                    nama: this.cloudForm.nama.trim() || this.cloudForm.storeName.trim(),
+                    store_name: this.cloudForm.storeName.trim(),
+                    address: this.cloudForm.address.trim(),
+                    phone: this.cloudForm.phone.trim(),
+                    admin_pin: this.cloudForm.adminPin.trim() || '123',
+                    kasir_pin: this.cloudForm.kasirPin.trim(),
+                    kasir_name: this.cloudForm.kasirName.trim() || 'Kasir Toko'
+                }, false);
+                this.cloudAccountToken = data.token;
+                this.cloudAccountEmail = data.account.email;
+                this.cloudAccountName = data.account.nama;
+                this.cloudStore = data.store;
+                this.cloudForm.storeKey = data.store.store_key;
+                this.cloudReadOnly = false;
+                this.persistCloudState();
+                this.cloudMessage = 'Akun cloud dibuat. Trial 14 hari aktif. Mengunggah data lokal...';
+                await this.cloudPush();
+            } catch (e) {
+                this.cloudError = e.message;
+            } finally {
+                this.cloudBusy = false;
+            }
+        },
+
+        async cloudLogin() {
+            this.cloudBusy = true; this.cloudError = ''; this.cloudMessage = '';
+            try {
+                const data = await this.cloudFetch('login', 'POST', {
+                    email: this.cloudForm.email.trim(),
+                    password: this.cloudForm.password
+                }, false);
+                this.cloudAccountToken = data.token;
+                this.cloudAccountEmail = data.account.email;
+                this.cloudAccountName = data.account.nama;
+                this.cloudStore = data.store;
+                this.cloudForm.storeKey = data.store.store_key;
+                this.cloudReadOnly = false;
+                this.persistCloudState();
+                this.cloudMessage = 'Berhasil masuk akun cloud.';
+                await this.cloudPull();
+            } catch (e) {
+                this.cloudError = e.message;
+            } finally {
+                this.cloudBusy = false;
+            }
+        },
+
+        async cloudDeviceLogin() {
+            this.cloudBusy = true; this.cloudError = ''; this.cloudMessage = '';
+            try {
+                const data = await this.cloudFetch('device_login', 'POST', {
+                    store_key: this.cloudForm.storeKey.trim(),
+                    user_id: this.cloudForm.userId.trim() || 'user-admin',
+                    pin: this.cloudForm.pin.trim(),
+                    device_name: (navigator.userAgent || 'Browser').slice(0, 80),
+                    device_id: this.cloudDeviceId || undefined
+                }, false);
+                this.cloudDeviceToken = data.token;
+                this.cloudDeviceId = (data.user && data.user.id) ? (this.cloudDeviceId || ('dev-' + Date.now())) : (this.cloudDeviceId || ('dev-' + Date.now()));
+                this.cloudStore = data.store;
+                this.cloudReadOnly = false;
+                // Gabungkan daftar pengguna dari server tanpa menimpa PIN lokal
+                if (Array.isArray(data.users)) {
+                    data.users.forEach(u => {
+                        const local = this.users.find(x => x.id === u.id);
+                        if (local) {
+                            local.nama = u.nama || local.nama;
+                            local.role = u.role || local.role;
+                            local.aktif = (u.aktif !== false);
+                        } else {
+                            this.users.push({ id: u.id, nama: u.nama, role: u.role, pin: '123', aktif: u.aktif !== false, createdAt: u.createdAt || Date.now() });
+                            this.persistUsers();
+                        }
+                    });
+                }
+                this.persistCloudState();
+                this.cloudMessage = 'Perangkat terhubung ke toko cloud.';
+                await this.cloudPull();
+            } catch (e) {
+                this.cloudError = e.message;
+            } finally {
+                this.cloudBusy = false;
+            }
+        },
+
+        async cloudLogout() {
+            this.cloudBusy = true; this.cloudError = ''; this.cloudMessage = '';
+            try {
+                const t = this.cloudToken();
+                if (t) {
+                    try { await this.cloudFetch('logout', 'POST', {}, t); } catch (e) { /* abaikan */ }
+                }
+            } finally {
+                this.cloudAccountToken = '';
+                this.cloudDeviceToken = '';
+                this.cloudStore = null;
+                this.cloudReadOnly = false;
+                this.cloudLastSync = 0;
+                this.persistCloudState();
+                this.cloudMessage = 'Keluar dari cloud.';
+                this.cloudBusy = false;
+            }
+        },
+
+        async cloudRefreshMe() {
+            if (!this.cloudToken()) return;
+            try {
+                const data = await this.cloudFetch('me', 'GET');
+                if (data.store) {
+                    this.cloudStore = data.store;
+                    this.cloudReadOnly = false;
+                    this.persistCloudState();
+                }
+            } catch (e) {
+                if (e.code === 'subscription_ended') {
+                    this.cloudReadOnly = true;
+                    if (e.data && e.data.subscription) {
+                        if (this.cloudStore) this.cloudStore.subscription = e.data.subscription;
+                    }
+                    this.persistCloudState();
+                }
+            }
+        },
+
+        cloudBuildPushPayload() {
+            const barang = (this.barangList || []).map(b => ({
+                id: String(b.id),
+                kode: b.kode || '',
+                nama: b.nama || '',
+                rak: b.rak || '-',
+                stok: Number(b.stok) || 0,
+                minStok: Number(b.minStok) || 0,
+                isiPack: Number(b.isiPack) || 1,
+                isiDus: Number(b.isiDus) || 0,
+                hargaBeliPcs: Number(b.hargaBeliPcs) || 0,
+                hargaJualPcs: Number(b.hargaJualPcs) || 0,
+                hargaJualPack: Number(b.hargaJualPack) || 0,
+                updatedAt: Number(b.updatedAt) || (this.cloudLastSync ? Date.now() : 0)
+            }));
+
+            const users = (this.users || []).map(u => ({
+                id: String(u.id),
+                nama: u.nama || '',
+                role: u.role === 'admin' ? 'admin' : 'kasir',
+                aktif: u.aktif !== false,
+                createdAt: Number(u.createdAt) || Date.now(),
+                updatedAt: Number(u.updatedAt) || Date.now(),
+                pin: String(u.pin || '')
+            }));
+
+            const transactions = (this.transaksiList || []).map(t => ({
+                id: String(t.id),
+                ts: Number(t.ts) || Date.now(),
+                waktu: t.waktu || '',
+                kasir: t.kasir || '',
+                items: t.items || [],
+                subtotal: Number(t.subtotal) || 0,
+                diskon: Number(t.diskon) || 0,
+                diskonTipe: t.diskonTipe || null,
+                diskonNilai: Number(t.diskonNilai) || 0,
+                total: Number(t.total) || 0,
+                bayar: Number(t.bayar) || 0,
+                kembalian: Number(t.kembalian) || 0,
+                laba: Number(t.laba) || 0,
+                ringkasan: t.ringkasan || '',
+                demo: !!t.demo
+            }));
+
+            const expenses = (this.pengeluaranList || []).map(e => ({
+                id: String(e.id),
+                ts: Number(e.ts) || Date.now(),
+                waktu: e.waktu || '',
+                ket: e.ket || '',
+                nominal: Number(e.nominal) || 0,
+                kategori: e.kategori || 'Operasional'
+            }));
+
+            const settings = {
+                storeName: this.storeName,
+                storeAddress: this.storeAddress,
+                storePhone: this.storePhone,
+                storeFooter: this.storeFooter,
+                fiturDiskon: this.fiturDiskon !== false,
+                tarifs: this.tarifs,
+                fotoTarifList: this.fotoTarifList,
+                updatedAt: Date.now()
+            };
+
+            return { users, products: barang, stock_moves: [], transactions, expenses, settings };
+        },
+
+        async cloudPush() {
+            if (!this.cloudToken() || !this.cloudStore) { this.cloudError = 'Belum terhubung ke cloud.'; return; }
+            this.cloudBusy = true; this.cloudError = ''; this.cloudSyncStatus = 'Mengunggah...';
+            try {
+                const payload = this.cloudBuildPushPayload();
+                const data = await this.cloudFetch('sync/push', 'POST', payload);
+                this.cloudStore = data && data.subscription ? (this.cloudStore) : this.cloudStore;
+                if (data && data.subscription) {
+                    if (!this.cloudStore.subscription) this.cloudStore.subscription = {};
+                    this.cloudStore.subscription = data.subscription;
+                }
+                this.cloudLastSync = Date.now();
+                this.cloudReadOnly = false;
+                this.persistCloudState();
+                this.cloudSyncStatus = 'Unggah selesai.';
+                this.cloudMessage = 'Data lokal berhasil diunggah ke cloud.';
+            } catch (e) {
+                if (e.code === 'subscription_ended') {
+                    this.cloudReadOnly = true;
+                    if (e.data && e.data.subscription && this.cloudStore) this.cloudStore.subscription = e.data.subscription;
+                    this.persistCloudState();
+                    this.cloudSyncStatus = 'Langganan habis: baca-saja.';
+                } else if (e.code === 'store_suspended') {
+                    this.cloudReadOnly = true;
+                    this.cloudSyncStatus = 'Toko ditangguhkan.';
+                } else {
+                    this.cloudError = e.message;
+                    this.cloudSyncStatus = 'Gagal mengunggah.';
+                }
+            } finally {
+                this.cloudBusy = false;
+            }
+        },
+
+        async cloudPull() {
+            if (!this.cloudToken() || !this.cloudStore) { this.cloudError = 'Belum terhubung ke cloud.'; return; }
+            this.cloudBusy = true; this.cloudError = ''; this.cloudSyncStatus = 'Mengunduh...';
+            try {
+                let cursor = this.cloudLastSync ? 0 : 0; // selalu mulai dari 0 untuk menyamakan data awal
+                // Gunakan cursor 0 agar perangkat baru menerima seluruh data
+                let hasMore = true;
+                while (hasMore) {
+                    const data = await this.cloudFetch('sync/pull?since=' + cursor, 'GET');
+                    const d = data.data || {};
+                    if (Array.isArray(d.products) && d.products.length) {
+                        d.products.forEach(p => {
+                            if (p.deleted) return;
+                            const idx = this.barangList.findIndex(b => String(b.id) === String(p.id));
+                            const obj = {
+                                id: p.id,
+                                kode: p.kode,
+                                nama: p.nama,
+                                rak: p.rak,
+                                stok: Number(p.stok) || 0,
+                                minStok: Number(p.minStok) || 0,
+                                isiPack: Number(p.isiPack) || 1,
+                                isiDus: Number(p.isiDus) || 0,
+                                hargaBeliPcs: Number(p.hargaBeliPcs) || 0,
+                                hargaJualPcs: Number(p.hargaJualPcs) || 0,
+                                hargaJualPack: Number(p.hargaJualPack) || 0,
+                                updatedAt: Number(p.updatedAt) || 0
+                            };
+                            if (idx >= 0) this.barangList[idx] = { ...this.barangList[idx], ...obj };
+                            else this.barangList.push(obj);
+                        });
+                        this.persistBarang();
+                    }
+                    if (Array.isArray(d.transactions) && d.transactions.length) {
+                        d.transactions.forEach(t => {
+                            if (this.transaksiList.some(x => String(x.id) === String(t.id))) return;
+                            this.transaksiList.push(this.migrateTrx(t));
+                        });
+                        this.transaksiList.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+                        this.persistTrx();
+                    }
+                    if (Array.isArray(d.expenses) && d.expenses.length) {
+                        d.expenses.forEach(e => {
+                            if (this.pengeluaranList.some(x => String(x.id) === String(e.id))) return;
+                            this.pengeluaranList.push(this.migrateExp(e));
+                        });
+                        this.pengeluaranList.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+                        this.persistExp();
+                    }
+                    if (d.settings) {
+                        const s = d.settings;
+                        this.storeName = s.storeName || this.storeName;
+                        this.storeAddress = s.storeAddress || this.storeAddress;
+                        this.storePhone = s.storePhone || this.storePhone;
+                        this.storeFooter = s.storeFooter || this.storeFooter;
+                        this.fiturDiskon = (s.fiturDiskon !== false);
+                        if (s.tarifs) this.tarifs = { ...this.tarifs, ...s.tarifs };
+                        if (s.fotoTarifList) this.fotoTarifList = { ...this.fotoTarifList, ...s.fotoTarifList };
+                        this.persistSettings();
+                    }
+                    if (Array.isArray(d.users) && d.users.length) {
+                        d.users.forEach(u => {
+                            const local = this.users.find(x => x.id === u.id);
+                            if (local) {
+                                local.nama = u.nama || local.nama;
+                                local.role = u.role || local.role;
+                                local.aktif = (u.aktif !== false);
+                            } else {
+                                this.users.push({ id: u.id, nama: u.nama, role: u.role, pin: '123', aktif: u.aktif !== false, createdAt: u.createdAt || Date.now() });
+                                this.persistUsers();
+                            }
+                        });
+                    }
+                    cursor = data.cursor || cursor;
+                    hasMore = !!data.has_more;
+                    if (data.subscription) {
+                        if (!this.cloudStore) this.cloudStore = {};
+                        this.cloudStore.subscription = data.subscription;
+                    }
+                    this.cloudReadOnly = false;
+                }
+                this.cloudLastSync = Date.now();
+                this.persistCloudState();
+                this.cloudSyncStatus = 'Unduh selesai.';
+                this.cloudMessage = 'Data cloud berhasil dimuat ke perangkat.';
+                this.$nextTick(() => this.renderCharts());
+            } catch (e) {
+                if (e.code === 'subscription_ended') {
+                    this.cloudReadOnly = true;
+                    if (e.data && e.data.subscription && this.cloudStore) this.cloudStore.subscription = e.data.subscription;
+                    this.persistCloudState();
+                    this.cloudSyncStatus = 'Langganan habis: baca-saja.';
+                } else {
+                    this.cloudError = e.message;
+                    this.cloudSyncStatus = 'Gagal mengunduh.';
+                }
+            } finally {
+                this.cloudBusy = false;
+            }
+        },
+
+        async cloudSync() {
+            await this.cloudPush();
+            if (!this.cloudReadOnly) await this.cloudPull();
+        },
+
+        cloudPaymentInfo() {
+            const plan = this.cloudStore && this.cloudStore.plan ? this.cloudStore.plan : 'monthly';
+            const monthly = 25000;
+            const yearly = 250000;
+            const amount = (plan === 'yearly') ? yearly : monthly;
+            const code = String(Math.floor(Math.random() * 900) + 100);
+            return {
+                bank: 'bluAccount',
+                rekening: '003913400778',
+                nama: 'CEPI ANANDA',
+                amount: amount,
+                code: code,
+                total: amount + Number(code),
+                wa: '087875041643'
+            };
         }
     };
 }

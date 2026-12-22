@@ -13,7 +13,7 @@
      service worker baru dengan cache baru.
    ============================================================ */
 
-const SW_VERSION = '1.0.0';
+const SW_VERSION = '1.1.0';
 const CACHE_NAME = 'toko-hnf-' + SW_VERSION;
 const CACHE_PREFIX = 'toko-hnf-';
 
