@@ -18,7 +18,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.1.7';
+const APP_VERSION = '1.1.8';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
@@ -225,6 +225,7 @@ function tokoApp() {
                 this.cloudRefreshMe();
                 if (navigator.onLine) this.cloudSync();
             }
+            this.cloudStartAutoSync();
             window.addEventListener('online', () => {
                 if (this.cloudToken() && navigator.onLine) this.cloudSync();
             });
@@ -2828,6 +2829,7 @@ function tokoApp() {
                 this.cloudForm.storeKey = data.store.store_key;
                 this.cloudReadOnly = false;
                 this.persistCloudState();
+                this.cloudStartAutoSync();
                 this.cloudMessage = 'Akun cloud dibuat. Trial 14 hari aktif. Mengunggah data lokal...';
                 await this.cloudPush();
             } catch (e) {
@@ -2855,6 +2857,7 @@ function tokoApp() {
                 this.cloudLastPushAt = 0;
                 this.persistCloudState();
                 this.cloudReplaceOnPull = true;
+                this.cloudStartAutoSync();
                 this.cloudMessage = 'Berhasil masuk akun cloud.';
                 await this.cloudPull();
             } catch (e) {
@@ -2911,6 +2914,7 @@ function tokoApp() {
                     try { await this.cloudFetch('logout', 'POST', {}, t); } catch (e) { /* abaikan */ }
                 }
             } finally {
+                this.cloudStopAutoSync();
                 this.cloudAccountToken = '';
                 this.cloudDeviceToken = '';
                 this.cloudStore = null;
@@ -3021,9 +3025,9 @@ function tokoApp() {
             return { users, products: barang, stock_moves: [], transactions, expenses, settings };
         },
 
-        async cloudPush() {
-            if (!this.cloudToken() || !this.cloudStore) { this.cloudError = 'Belum terhubung ke cloud.'; return; }
-            this.cloudBusy = true; this.cloudError = ''; this.cloudSyncStatus = 'Mengunggah...';
+        async cloudPush(silent = false) {
+            if (!this.cloudToken() || !this.cloudStore) { if (!silent) this.cloudError = 'Belum terhubung ke cloud.'; return; }
+            this.cloudBusy = true; if (!silent) { this.cloudError = ''; this.cloudSyncStatus = 'Mengunggah...'; }
             try {
                 const payload = this.cloudBuildPushPayload();
                 const data = await this.cloudFetch('sync/push', 'POST', payload);
@@ -3037,29 +3041,29 @@ function tokoApp() {
                 if (data && data.cursor) this.cloudCursor = data.cursor;
                 this.cloudReadOnly = false;
                 this.persistCloudState();
-                this.cloudSyncStatus = 'Unggah selesai.';
+                if (!silent) this.cloudSyncStatus = 'Unggah selesai.';
                 this.cloudMessage = 'Data lokal berhasil diunggah ke cloud.';
             } catch (e) {
                 if (e.code === 'subscription_ended') {
                     this.cloudReadOnly = true;
                     if (e.data && e.data.subscription && this.cloudStore) this.cloudStore.subscription = e.data.subscription;
                     this.persistCloudState();
-                    this.cloudSyncStatus = 'Langganan habis: baca-saja.';
+                    if (!silent) this.cloudSyncStatus = 'Langganan habis: baca-saja.';
                 } else if (e.code === 'store_suspended') {
                     this.cloudReadOnly = true;
-                    this.cloudSyncStatus = 'Toko ditangguhkan.';
+                    if (!silent) this.cloudSyncStatus = 'Toko ditangguhkan.';
                 } else {
                     this.cloudError = e.message;
-                    this.cloudSyncStatus = 'Gagal mengunggah.';
+                    if (!silent) this.cloudSyncStatus = 'Gagal mengunggah.';
                 }
             } finally {
                 this.cloudBusy = false;
             }
         },
 
-        async cloudPull() {
-            if (!this.cloudToken() || !this.cloudStore) { this.cloudError = 'Belum terhubung ke cloud.'; return; }
-            this.cloudBusy = true; this.cloudError = ''; this.cloudSyncStatus = 'Mengunduh...';
+        async cloudPull(silent = false) {
+            if (!this.cloudToken() || !this.cloudStore) { if (!silent) this.cloudError = 'Belum terhubung ke cloud.'; return; }
+            this.cloudBusy = true; if (!silent) { this.cloudError = ''; this.cloudSyncStatus = 'Mengunduh...'; }
             try {
                 this._cloudReplaceActive = !!this.cloudReplaceOnPull;
                 this.cloudReplaceOnPull = false;
@@ -3161,27 +3165,41 @@ function tokoApp() {
                 this.cloudCursor = cursor || this.cloudCursor;
                 this._cloudReplaceActive = false;
                 this.persistCloudState();
-                this.cloudSyncStatus = 'Unduh selesai.';
-                this.cloudMessage = 'Data cloud berhasil dimuat ke perangkat.';
+                if (!silent) this.cloudSyncStatus = 'Unduh selesai.';
+                if (!silent) this.cloudMessage = 'Data cloud berhasil dimuat ke perangkat.';
                 this.$nextTick(() => this.renderCharts());
             } catch (e) {
                 if (e.code === 'subscription_ended') {
                     this.cloudReadOnly = true;
                     if (e.data && e.data.subscription && this.cloudStore) this.cloudStore.subscription = e.data.subscription;
                     this.persistCloudState();
-                    this.cloudSyncStatus = 'Langganan habis: baca-saja.';
+                    if (!silent) this.cloudSyncStatus = 'Langganan habis: baca-saja.';
                 } else {
                     this.cloudError = e.message;
-                    this.cloudSyncStatus = 'Gagal mengunduh.';
+                    if (!silent) this.cloudSyncStatus = 'Gagal mengunduh.';
                 }
             } finally {
                 this.cloudBusy = false;
             }
         },
 
-        async cloudSync() {
-            await this.cloudPush();
-            if (!this.cloudReadOnly) await this.cloudPull();
+        async cloudSync(silent = false) {
+            await this.cloudPush(silent);
+            if (!this.cloudReadOnly) await this.cloudPull(silent);
+        },
+
+        cloudStartAutoSync() {
+            if (this._cloudAutoSyncTimer) return;
+            this._cloudAutoSyncTimer = setInterval(() => {
+                if (!navigator.onLine) return;
+                if (!this.cloudToken() || !this.cloudStore) return;
+                if (this.cloudBusy) return;
+                this.cloudSync(true);
+            }, 5000);
+        },
+
+        cloudStopAutoSync() {
+            if (this._cloudAutoSyncTimer) { clearInterval(this._cloudAutoSyncTimer); this._cloudAutoSyncTimer = null; }
         },
 
         cloudSelectPlan(plan) {

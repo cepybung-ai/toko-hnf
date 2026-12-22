@@ -1,5 +1,5 @@
 {
-  "version": "1.1.7",
+  "version": "1.1.8",
   "tanggal": "2026-12-22",
   "catatan": "Tambah mode cloud: akun, perangkat, sinkron data, dan status langganan. Mode lokal tetap berjalan.",
   "notes": "Perbaikan sinkron cloud: pull parameter action; pilihan paket langganan Bulanan/Tahunan."
