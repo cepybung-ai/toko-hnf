@@ -1466,7 +1466,7 @@
                                 <!-- Akun -->
                                 <div x-show="cloudTab==='akun'" class="space-y-3">
                                     <div class="field"><label class="label">Email</label><input type="email" class="input" x-model="cloudForm.email"></div>
-                                    <div class="field"><label class="label">Kata Sandi</label><input type="password" class="input" x-model="cloudForm.password"></div>
+                                    <div class="field"><label class="label">Kata Sandi</label><div class="flex gap-2"><input :type="cloudShowPassword ? 'text' : 'password'" class="input" x-model="cloudForm.password"><button type="button" class="btn btn-ghost btn-sm" @click="cloudShowPassword=!cloudShowPassword" x-text="cloudShowPassword ? 'Sembunyikan' : 'Lihat'"></button></div></div>
                                     <div class="field"><label class="label">Nama Pemilik</label><input type="text" class="input" x-model="cloudForm.nama"></div>
                                     <div class="field"><label class="label">Nama Toko</label><input type="text" class="input" x-model="cloudForm.storeName"></div>
                                     <div class="field"><label class="label">Alamat</label><input type="text" class="input" x-model="cloudForm.address"></div>
@@ -1486,7 +1486,7 @@
                                     <p class="text-sm text-muted">Hubungkan perangkat kasir lain ke toko yang sama.</p>
                                     <div class="field"><label class="label">Kode Toko</label><input type="text" class="input" x-model="cloudForm.storeKey"></div>
                                     <div class="field"><label class="label">ID Pengguna</label><input type="text" class="input" x-model="cloudForm.userId"></div>
-                                    <div class="field"><label class="label">PIN</label><input type="password" class="input" x-model="cloudForm.pin"></div>
+                                    <div class="field"><label class="label">PIN</label><div class="flex gap-2"><input :type="cloudShowPin ? 'text' : 'password'" class="input" x-model="cloudForm.pin"><button type="button" class="btn btn-ghost btn-sm" @click="cloudShowPin=!cloudShowPin" x-text="cloudShowPin ? 'Sembunyikan' : 'Lihat'"></button></div></div>
                                     <button type="button" class="btn btn-primary" @click="cloudDeviceLogin()" :disabled="cloudBusy">Hubungkan Perangkat</button>
                                 </div>
 

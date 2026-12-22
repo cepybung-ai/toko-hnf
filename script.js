@@ -166,6 +166,8 @@ function tokoApp() {
         cloudLastPushAt: 0,
         cloudSyncStatus: '',
         cloudReadOnly: false,
+        cloudShowPassword: false,
+        cloudShowPin: false,
         cloudForm: {
             email: '', password: '', nama: '', storeName: '', address: '', phone: '',
             adminPin: '123', kasirPin: '', kasirName: 'Kasir Toko',
