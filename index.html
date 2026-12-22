@@ -1459,7 +1459,7 @@
                             <div class="modal-body space-y-4">
                                 <div class="flex gap-2 flex-wrap">
                                     <button type="button" class="btn btn-sm" :class="cloudTab==='akun' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='akun'">Akun</button>
-                                    <button type="button" class="btn btn-sm" :class="cloudTab==='perangkat' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='perangkat'">Perangkat</button>
+                                    <button type="button" class="btn btn-sm" :class="cloudTab==='perangkat' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='perangkat'">Hubungkan Perangkat</button>
                                     <button type="button" class="btn btn-sm" :class="cloudTab==='langganan' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='langganan'">Langganan</button>
                                 </div>
 
@@ -1499,11 +1499,24 @@
                                             Berakhir: <span x-text="cloudStore.subscription.ends_at || '-' "></span>
                                         </div>
                                     </template>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button type="button" class="card card-pad text-left" :style="cloudSelectedPlan==='monthly' ? 'border:2px solid var(--primary)' : ''" @click="cloudSelectPlan('monthly')">
+                                            <div class="text-sm font-semibold">Bulanan</div>
+                                            <div class="text-xs text-muted">30 hari</div>
+                                            <div class="text-base font-bold mt-1">Rp25.000</div>
+                                        </button>
+                                        <button type="button" class="card card-pad text-left" :style="cloudSelectedPlan==='yearly' ? 'border:2px solid var(--primary)' : ''" @click="cloudSelectPlan('yearly')">
+                                            <div class="text-sm font-semibold">Tahunan</div>
+                                            <div class="text-xs text-muted">365 hari</div>
+                                            <div class="text-base font-bold mt-1">Rp250.000</div>
+                                        </button>
+                                    </div>
                                     <div class="card card-pad" style="background:var(--bg-alt)">
                                         <div class="text-sm font-semibold mb-2">Info Pembayaran</div>
                                         <div class="text-xs space-y-1">
+                                            <div>Paket dipilih: <b x-text="cloudSelectedPlan==='yearly' ? 'Tahunan' : 'Bulanan'"></b></div>
                                             <div>Transfer ke <b>bluAccount 003913400778</b> a.n. <b>CEPI ANANDA</b></div>
-                                            <div>Bulanan Rp25.000 · Tahunan Rp250.000</div>
+                                            <div>Nominal: <b x-text="cloudSelectedPlan==='yearly' ? 'Rp250.000' : 'Rp25.000'"></b> + kode unik</div>
                                             <div>Kirim bukti ke WhatsApp <b>087875041643</b> beserta email akun.</div>
                                             <div>Aktivasi paling lama 1x24 jam.</div>
                                         </div>

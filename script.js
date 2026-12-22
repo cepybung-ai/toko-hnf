@@ -18,7 +18,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
@@ -173,6 +173,7 @@ function tokoApp() {
         cloudReadOnly: false,
         cloudShowPassword: false,
         cloudShowPin: false,
+        cloudSelectedPlan: 'monthly',
         cloudForm: {
             email: '', password: '', nama: '', storeName: '', address: '', phone: '',
             adminPin: '123', kasirPin: '', kasirName: 'Kasir Toko',
@@ -2766,7 +2767,10 @@ function tokoApp() {
 
         async cloudFetch(action, method, body, token) {
             const t = (token === false) ? '' : (token || this.cloudToken());
-            const url = String(this.cloudApiUrl).replace(/\/$/, '') + '/index.php?action=' + encodeURIComponent(action);
+            const base = String(this.cloudApiUrl).replace(/\/$/, '');
+            const [path, query] = String(action).split('?');
+            let url = base + '/index.php?action=' + encodeURIComponent(path);
+            if (query) url += '&' + query;
             const opts = { method: method || 'GET', headers: {} };
             if (body !== null && body !== undefined) {
                 opts.headers['Content-Type'] = 'application/json';
@@ -3176,8 +3180,12 @@ function tokoApp() {
             if (!this.cloudReadOnly) await this.cloudPull();
         },
 
+        cloudSelectPlan(plan) {
+            this.cloudSelectedPlan = (plan === 'yearly') ? 'yearly' : 'monthly';
+        },
+
         cloudPaymentInfo() {
-            const plan = this.cloudStore && this.cloudStore.plan ? this.cloudStore.plan : 'monthly';
+            const plan = this.cloudSelectedPlan || (this.cloudStore && this.cloudStore.plan ? this.cloudStore.plan : 'monthly');
             const monthly = 25000;
             const yearly = 250000;
             const amount = (plan === 'yearly') ? yearly : monthly;
