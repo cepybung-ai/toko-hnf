@@ -12,6 +12,7 @@ Aplikasi kasir dan dashboard toko statis untuk **Toko HNF** — kasir/POS, stok 
 - Pencatatan pengeluaran dan laporan laba rugi.
 - Kelola pengguna (admin/kasir) dengan PIN masing-masing.
 - Potongan harga transaksi (persen atau nominal) dengan tombol aktif/nonaktif di menu Pengaturan.
+- Mode Cloud (TokoCetak Cloud): masuk/daftar akun, sinkron data antar perangkat otomatis, dan langganan (trial, bulanan, tahunan) dengan pembayaran via transfer bank.
 - Tema terang/gelap dan pilihan warna aksen.
 - Format input rupiah otomatis.
 - Tampilan responsif untuk desktop dan mobile.
@@ -39,7 +40,17 @@ PIN dapat diubah melalui menu profil. Pengguna baru dapat ditambahkan oleh admin
 
 ## Penyimpanan data
 
-Semua data disimpan di `localStorage` browser/perangkat. Tidak ada data yang dikirim ke server.
+Secara bawaan semua data disimpan di `localStorage` browser/perangkat dan aplikasi tetap berjalan penuh tanpa internet. Data baru dikirim ke server bila Anda mengaktifkan **Mode Cloud (TokoCetak)** secara sukarela.
+
+## Mode Cloud (TokoCetak Cloud)
+
+Mode cloud bersifat opsional. Buka **Pengaturan → Mode Cloud (TokoCetak)** untuk menghubungkan toko.
+
+- **Masuk & Daftar:** daftar akun 3 langkah (Akun → Toko → Keamanan) dengan PIN Admin 3–6 digit (hindari 123/1234) dan PIN Kasir opsional. Perangkat baru cukup masuk dengan email dan kata sandi untuk menarik data toko dari cloud.
+- **Sinkronisasi:** perubahan data toko diunggah otomatis dan data dari perangkat lain diunduh otomatis. Tersedia tombol **Sinkron Sekarang** dan **Cek Status** di tab Akun.
+- **Langganan:** paket **Bulanan Rp25.000** (30 hari) atau **Tahunan Rp250.000** (365 hari, hemat Rp50.000). Akun baru mendapat trial 14 hari. Saat langganan habis, aplikasi menjadi baca-saja sampai diperpanjang.
+- **Pembayaran:** transfer ke rekening **bluAccount 003913400778 a.n. CEPI ANANDA** dengan nominal paket ditambah 3 digit kode unik (mis. Rp250.123). Salin nominal/rekening dari modal, kirim bukti via WhatsApp ke admin **087875041643**, lalu tekan **Saya sudah transfer**. Aktivasi paling lama 1×24 jam.
+- **Keamanan:** kata sandi dan PIN tidak disimpan di `localStorage`; token sesi cloud disimpan di perangkat untuk sinkron otomatis.
 
 ## Mode offline (PWA)
 

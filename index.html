@@ -1451,117 +1451,408 @@
                     </section>
 
                     <!-- Modal Cloud -->
-                    <div class="modal-backdrop no-print" x-show="showCloudModal" x-transition.opacity @click.self="cloudClose()">
-                        <div class="modal-card" style="max-width:640px" x-show="showCloudModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
-                            <div class="modal-head">
-                                <h3 class="modal-title"><i class="fas fa-cloud"></i> TokoCetak Cloud</h3>
-                                <button type="button" class="btn btn-ghost btn-sm" @click="cloudClose()"><i class="fas fa-xmark"></i></button>
+                    <div class="modal-backdrop no-print" x-show="showCloudModal" x-transition.opacity @click.self="cloudClose()" @keydown.escape.window="showCloudModal && cloudClose()">
+                        <div class="modal-card cloud-modal-card" :class="{ 'cloud-modal-wide': cloudIsConnected() }" x-show="showCloudModal" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" role="dialog" aria-modal="true" aria-label="TokoCetak Cloud">
+                            <div class="modal-head cloud-modal-head">
+                                <div class="cloud-brand">
+                                    <span class="cloud-brand-logo"><i class="fas fa-cloud"></i></span>
+                                    <h3 class="cloud-brand-title">TokoCetak Cloud</h3>
+                                </div>
+                                <button type="button" class="cloud-close-btn" @click="cloudClose()" aria-label="Tutup">
+                                    <i class="fas fa-xmark"></i>
+                                </button>
                             </div>
-                            <div class="modal-body space-y-4">
-                                <div class="flex gap-2 flex-wrap">
-                                    <button type="button" class="btn btn-sm" :class="cloudTab==='akun' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='akun'">Akun</button>
-                                    <button type="button" class="btn btn-sm" x-show="cloudIsConnected()" :class="cloudTab==='langganan' ? 'btn-primary' : 'btn-outline'" @click="cloudTab='langganan'">Langganan</button>
+
+                            <div class="cloud-modal-body" @input="cloudError = ''">
+                                <template x-if="!cloudIsConnected()">
+                                    <div class="cloud-pane">
+                                        <div class="cloud-seg">
+                                            <button type="button" class="cloud-seg-btn" :class="{ active: cloudAuthMode === 'masuk' }" @click="cloudSwitchAuth('masuk')">Masuk</button>
+                                            <button type="button" class="cloud-seg-btn" :class="{ active: cloudAuthMode === 'daftar' }" @click="cloudSwitchAuth('daftar')">Daftar</button>
+                                        </div>
+
+                                        <!-- Login -->
+                                        <template x-if="cloudAuthMode === 'masuk'">
+                                            <div class="cloud-auth-pane">
+                                                <h4 class="cloud-auth-title">Selamat datang kembali</h4>
+                                                <p class="cloud-auth-sub">Masuk untuk membuka data toko di perangkat ini.</p>
+                                                <div class="cloud-field">
+                                                    <label class="cloud-label" for="cloudLoginEmail">Email</label>
+                                                    <input id="cloudLoginEmail" type="email" class="cloud-input" x-model="cloudForm.email" placeholder="nama@email.com" autocomplete="email" autocapitalize="none" spellcheck="false">
+                                                </div>
+                                                <div class="cloud-field">
+                                                    <label class="cloud-label" for="cloudLoginPassword">Kata sandi</label>
+                                                    <div class="cloud-pass-row">
+                                                        <input id="cloudLoginPassword" :type="cloudShowPassword ? 'text' : 'password'" class="cloud-input" x-model="cloudForm.password" placeholder="Masukkan kata sandi" autocomplete="current-password" @keydown.enter="cloudLogin()">
+                                                        <button type="button" class="cloud-eye-btn" @click="cloudShowPassword = !cloudShowPassword" :aria-label="cloudShowPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'" :title="cloudShowPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'">
+                                                            <i class="fas" :class="cloudShowPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div class="cloud-forgot-row">
+                                                    <a class="cloud-link" :href="cloudForgotLink" target="_blank" rel="noopener">Lupa kata sandi?</a>
+                                                </div>
+                                                <div class="cloud-info-banner">Perangkat baru? Cukup masuk, data toko akan menyesuaikan otomatis.</div>
+                                            </div>
+                                        </template>
+
+                                        <!-- Daftar -->
+                                        <template x-if="cloudAuthMode === 'daftar'">
+                                            <div class="cloud-auth-pane">
+                                                <div class="cloud-steps">
+                                                    <div class="cloud-step" :class="{ done: cloudRegStep > 1, active: cloudRegStep === 1 }">
+                                                        <span class="cloud-step-dot">
+                                                            <i class="fas fa-check" x-show="cloudRegStep > 1"></i>
+                                                            <span x-show="cloudRegStep === 1">1</span>
+                                                        </span>
+                                                        <span class="cloud-step-label">Akun</span>
+                                                    </div>
+                                                    <span class="cloud-step-line" :class="{ done: cloudRegStep > 1 }"></span>
+                                                    <div class="cloud-step" :class="{ done: cloudRegStep > 2, active: cloudRegStep === 2 }">
+                                                        <span class="cloud-step-dot">
+                                                            <i class="fas fa-check" x-show="cloudRegStep > 2"></i>
+                                                            <span x-show="cloudRegStep === 2">2</span>
+                                                        </span>
+                                                        <span class="cloud-step-label">Toko</span>
+                                                    </div>
+                                                    <span class="cloud-step-line" :class="{ done: cloudRegStep > 2 }"></span>
+                                                    <div class="cloud-step" :class="{ active: cloudRegStep === 3 }">
+                                                        <span class="cloud-step-dot">3</span>
+                                                        <span class="cloud-step-label">Keamanan</span>
+                                                    </div>
+                                                </div>
+                                                <div class="cloud-step-caption">Langkah <span x-text="cloudRegStep"></span> dari 3</div>
+
+                                                <!-- Step 1: Akun -->
+                                                <div class="cloud-step-pane" x-show="cloudRegStep === 1">
+                                                    <div class="cloud-field">
+                                                        <label class="cloud-label" for="cloudRegEmail">Email</label>
+                                                        <input id="cloudRegEmail" type="email" class="cloud-input" x-model="cloudForm.email" placeholder="nama@email.com" autocomplete="email" autocapitalize="none" spellcheck="false">
+                                                    </div>
+                                                    <div class="cloud-field">
+                                                        <label class="cloud-label" for="cloudRegPassword">Kata sandi</label>
+                                                        <div class="cloud-pass-row">
+                                                            <input id="cloudRegPassword" :type="cloudShowPassword ? 'text' : 'password'" class="cloud-input" x-model="cloudForm.password" placeholder="Minimal 8 karakter" autocomplete="new-password" @keydown.enter="cloudRegNext()">
+                                                            <button type="button" class="cloud-eye-btn" @click="cloudShowPassword = !cloudShowPassword" :aria-label="cloudShowPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'" :title="cloudShowPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'">
+                                                                <i class="fas" :class="cloudShowPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div class="cloud-info-banner">Akun cloud dipakai untuk masuk di perangkat lain. Simpan email dan kata sandi Anda dengan aman.</div>
+                                                </div>
+
+                                                <!-- Step 2: Toko -->
+                                                <div class="cloud-step-pane" x-show="cloudRegStep === 2">
+                                                    <div class="cloud-grid-2">
+                                                        <div class="cloud-field">
+                                                            <label class="cloud-label" for="cloudRegNama">Nama pemilik</label>
+                                                            <input id="cloudRegNama" type="text" class="cloud-input" x-model="cloudForm.nama" placeholder="Nama lengkap" autocomplete="name">
+                                                        </div>
+                                                        <div class="cloud-field">
+                                                            <label class="cloud-label" for="cloudRegStore">Nama toko</label>
+                                                            <input id="cloudRegStore" type="text" class="cloud-input" x-model="cloudForm.storeName" placeholder="Nama toko" autocomplete="organization">
+                                                        </div>
+                                                    </div>
+                                                    <div class="cloud-field">
+                                                        <label class="cloud-label" for="cloudRegAddress">Alamat</label>
+                                                        <textarea id="cloudRegAddress" class="cloud-input cloud-textarea" rows="3" x-model="cloudForm.address" placeholder="Alamat lengkap toko"></textarea>
+                                                    </div>
+                                                    <div class="cloud-field">
+                                                        <label class="cloud-label" for="cloudRegPhone">Telepon</label>
+                                                        <input id="cloudRegPhone" type="tel" class="cloud-input" x-model="cloudForm.phone" placeholder="08xxxxxxxxxx" autocomplete="tel" inputmode="tel">
+                                                    </div>
+                                                </div>
+
+                                                <!-- Step 3: Keamanan -->
+                                                <div class="cloud-step-pane" x-show="cloudRegStep === 3">
+                                                    <div class="cloud-field">
+                                                        <label class="cloud-label">PIN Admin (3 sampai 6 digit)</label>
+                                                        <div class="cloud-pin-row">
+                                                            <template x-for="i in 6" :key="'admin-' + i">
+                                                                <input type="password" class="cloud-pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" :data-cloud-pin="'adminPin-' + (i - 1)" :value="cloudPinChar('adminPin', i - 1)" @input="cloudPinInput($event, 'adminPin', i - 1)" @keydown="cloudPinBackspace($event, 'adminPin', i - 1)" @paste="cloudPinPaste($event, 'adminPin', i - 1)" @focus="$event.target.select()" :aria-label="'PIN Admin digit ' + i">
+                                                            </template>
+                                                        </div>
+                                                        <div class="cloud-helper">Hindari 123 atau 1234. PIN ini melindungi data toko.</div>
+                                                    </div>
+                                                    <div class="cloud-field">
+                                                        <label class="cloud-label">PIN Kasir <span class="cloud-label-optional">(opsional)</span></label>
+                                                        <div class="cloud-pin-row">
+                                                            <template x-for="i in 6" :key="'kasir-' + i">
+                                                                <input type="password" class="cloud-pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" :data-cloud-pin="'kasirPin-' + (i - 1)" :value="cloudPinChar('kasirPin', i - 1)" @input="cloudPinInput($event, 'kasirPin', i - 1)" @keydown="cloudPinBackspace($event, 'kasirPin', i - 1)" @paste="cloudPinPaste($event, 'kasirPin', i - 1)" @focus="$event.target.select()" :aria-label="'PIN Kasir digit ' + i">
+                                                            </template>
+                                                        </div>
+                                                    </div>
+                                                    <div class="cloud-field">
+                                                        <label class="cloud-label" for="cloudRegKasirName">Nama kasir</label>
+                                                        <input id="cloudRegKasirName" type="text" class="cloud-input" x-model="cloudForm.kasirName" placeholder="Kasir Toko">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <template x-if="cloudIsConnected()">
+                                    <div class="cloud-pane">
+                                        <div class="cloud-seg cloud-seg-compact">
+                                            <button type="button" class="cloud-seg-btn" :class="{ active: cloudTab === 'akun' }" @click="cloudSetTab('akun')">Akun</button>
+                                            <button type="button" class="cloud-seg-btn" :class="{ active: cloudTab === 'langganan' }" @click="cloudSetTab('langganan')">Langganan</button>
+                                        </div>
+
+                                        <!-- Akun terhubung -->
+                                        <template x-if="cloudTab === 'akun'">
+                                            <div class="cloud-auth-pane">
+                                                <div class="cloud-account-card">
+                                                    <div class="cloud-account-head">
+                                                        <div class="cloud-avatar" x-text="cloudInitial"></div>
+                                                        <div class="cloud-account-meta">
+                                                            <div class="cloud-account-name" x-text="cloudAccountTitle"></div>
+                                                            <div class="cloud-account-email" x-text="cloudAccountEmail || '-'"></div>
+                                                        </div>
+                                                        <span class="cloud-status-pill" :class="cloudReadOnly ? 'off' : 'on'">
+                                                            <span class="cloud-status-dot"></span>
+                                                            <span x-text="cloudReadOnly ? 'Baca-saja' : 'Terhubung'"></span>
+                                                        </span>
+                                                    </div>
+                                                    <div class="cloud-info-grid">
+                                                        <div class="cloud-info-item">
+                                                            <span class="cloud-info-label">Nama toko</span>
+                                                            <strong class="cloud-info-value" x-text="cloudStoreName"></strong>
+                                                        </div>
+                                                        <div class="cloud-info-item">
+                                                            <span class="cloud-info-label">Kode toko</span>
+                                                            <strong class="cloud-info-value cloud-mono" x-text="cloudStoreKey"></strong>
+                                                        </div>
+                                                        <div class="cloud-info-item">
+                                                            <span class="cloud-info-label">Status paket</span>
+                                                            <strong class="cloud-info-value" x-text="cloudPlanLabel"></strong>
+                                                        </div>
+                                                        <div class="cloud-info-item">
+                                                            <span class="cloud-info-label">Sinkron terakhir</span>
+                                                            <strong class="cloud-info-value" x-text="cloudLastSyncText"></strong>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="cloud-sync-panel">
+                                                    <div class="cloud-sync-head">
+                                                        <div>
+                                                            <div class="cloud-sync-title">Sinkronisasi data</div>
+                                                            <div class="cloud-sync-sub" x-text="cloudSyncStatus || 'Data toko tersimpan aman di cloud dan bisa dibuka dari perangkat lain.'"></div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="cloud-sync-actions">
+                                                        <button type="button" class="btn cloud-btn-primary cloud-btn-sm" @click="cloudSync()" :disabled="cloudBusy || cloudReadOnly">
+                                                            <i class="fas fa-rotate"></i> Sinkron Sekarang
+                                                        </button>
+                                                        <button type="button" class="btn cloud-btn-outline cloud-btn-sm" @click="cloudRefreshMe()" :disabled="cloudBusy">
+                                                            <i class="fas fa-arrows-rotate"></i> Cek Status
+                                                        </button>
+                                                    </div>
+                                                    <div class="cloud-danger-note" x-show="cloudReadOnly">
+                                                        <i class="fas fa-circle-exclamation"></i>
+                                                        Langganan habis: aplikasi baca-saja. Perpanjang langganan untuk menulis data.
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+
+                                        <!-- Langganan -->
+                                        <template x-if="cloudTab === 'langganan'">
+                                            <div class="cloud-auth-pane">
+                                                <template x-if="cloudLanggananView === 'plans'">
+                                                    <div class="cloud-langganan">
+                                                        <div class="cloud-status-card" :class="cloudStatusClass">
+                                                            <div class="cloud-status-row">
+                                                                <strong class="cloud-status-title" x-text="cloudStatusTitle"></strong>
+                                                                <span class="cloud-status-store">Toko: <span x-text="cloudStoreName"></span></span>
+                                                            </div>
+                                                            <div class="cloud-progress">
+                                                                <span class="cloud-progress-bar" :style="'width:' + cloudStatusPercent + '%'"></span>
+                                                            </div>
+                                                            <div class="cloud-status-ends" x-text="cloudStatusEndsText"></div>
+                                                        </div>
+
+                                                        <div class="cloud-plan-heading">Pilih paket</div>
+                                                        <div class="cloud-plan-grid">
+                                                            <button type="button" class="cloud-plan-card" :class="{ selected: cloudSelectedPlan === 'monthly' }" @click="cloudSelectPlan('monthly')" :aria-pressed="cloudSelectedPlan === 'monthly'">
+                                                                <div class="cloud-plan-top">
+                                                                    <span class="cloud-plan-name">Paket Bulanan</span>
+                                                                    <span class="cloud-plan-check" x-show="cloudSelectedPlan === 'monthly'"><i class="fas fa-check"></i></span>
+                                                                </div>
+                                                                <div class="cloud-plan-price">Rp25.000</div>
+                                                                <div class="cloud-plan-duration">Masa aktif 30 hari</div>
+                                                                <ul class="cloud-plan-features">
+                                                                    <li><i class="fas fa-check"></i> Sinkron data antar perangkat</li>
+                                                                    <li><i class="fas fa-check"></i> Perangkat tanpa batas</li>
+                                                                    <li><i class="fas fa-check"></i> Penyimpanan cloud</li>
+                                                                    <li><i class="fas fa-check"></i> Backup &amp; pemulihan data</li>
+                                                                </ul>
+                                                            </button>
+                                                            <button type="button" class="cloud-plan-card cloud-plan-yearly" :class="{ selected: cloudSelectedPlan === 'yearly' }" @click="cloudSelectPlan('yearly')" :aria-pressed="cloudSelectedPlan === 'yearly'">
+                                                                <span class="cloud-plan-badge">Paling hemat</span>
+                                                                <div class="cloud-plan-top">
+                                                                    <span class="cloud-plan-name">Paket Tahunan</span>
+                                                                    <span class="cloud-plan-check" x-show="cloudSelectedPlan === 'yearly'"><i class="fas fa-check"></i></span>
+                                                                </div>
+                                                                <div class="cloud-plan-price">Rp250.000</div>
+                                                                <div class="cloud-plan-duration">Sekitar Rp20.800/bulan · <b>Hemat Rp50.000</b></div>
+                                                                <ul class="cloud-plan-features">
+                                                                    <li><i class="fas fa-check"></i> Semua fitur paket bulanan</li>
+                                                                    <li><i class="fas fa-check"></i> Prioritas aktivasi</li>
+                                                                    <li><i class="fas fa-check"></i> Dukungan penuh 1 tahun</li>
+                                                                </ul>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </template>
+
+                                                <template x-if="cloudLanggananView === 'payment'">
+                                                    <div class="cloud-payment">
+                                                        <div class="cloud-pay-stepper">
+                                                            <div class="cloud-pay-step" :class="{ done: cloudPaymentStep > 1, active: cloudPaymentStep === 1 }">
+                                                                <span class="cloud-pay-dot">
+                                                                    <i class="fas fa-check" x-show="cloudPaymentStep > 1"></i>
+                                                                    <span x-show="cloudPaymentStep === 1">1</span>
+                                                                </span>
+                                                                <span class="cloud-pay-step-label">Menunggu pembayaran</span>
+                                                            </div>
+                                                            <span class="cloud-pay-line" :class="{ done: cloudPaymentStep > 1 }"></span>
+                                                            <div class="cloud-pay-step" :class="{ done: cloudPaymentStep > 2, active: cloudPaymentStep === 2 }">
+                                                                <span class="cloud-pay-dot">
+                                                                    <i class="fas fa-check" x-show="cloudPaymentStep > 2"></i>
+                                                                    <span x-show="cloudPaymentStep === 2">2</span>
+                                                                </span>
+                                                                <span class="cloud-pay-step-label">Verifikasi</span>
+                                                            </div>
+                                                            <span class="cloud-pay-line" :class="{ done: cloudPaymentStep > 2 }"></span>
+                                                            <div class="cloud-pay-step" :class="{ active: cloudPaymentStep >= 3 }">
+                                                                <span class="cloud-pay-dot">3</span>
+                                                                <span class="cloud-pay-step-label">Aktif</span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="cloud-pay-grid">
+                                                            <div class="cloud-pay-plan">
+                                                                <div class="cloud-pay-label">Paket dipilih</div>
+                                                                <div class="cloud-pay-plan-name" x-text="cloudSelectedPlanName"></div>
+                                                                <div class="cloud-pay-plan-duration" x-text="cloudSelectedPlanDuration"></div>
+                                                                <button type="button" class="cloud-link-btn" @click="cloudBackToPlans()">Ganti paket</button>
+                                                            </div>
+                                                            <div class="cloud-pay-box">
+                                                                <div class="cloud-pay-amount-row">
+                                                                    <div>
+                                                                        <div class="cloud-pay-label">Nominal transfer (dengan kode unik)</div>
+                                                                        <div class="cloud-pay-amount">
+                                                                            <span>Rp</span><span x-text="cloudPayment().base"></span><span class="cloud-pay-code" x-text="cloudPayment().code"></span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <button type="button" class="cloud-copy-btn" @click="cloudCopyNominal()" x-text="cloudCopied === 'nominal' ? 'Tersalin' : 'Salin nominal'"></button>
+                                                                </div>
+                                                                <div class="cloud-dashed"></div>
+                                                                <div class="cloud-bank-row">
+                                                                    <div>
+                                                                        <div class="cloud-bank-name" x-text="cloudPayment().bank"></div>
+                                                                        <div class="cloud-bank-number" x-text="cloudPayment().rekening"></div>
+                                                                        <div class="cloud-bank-owner">a.n. <span x-text="cloudPayment().nama"></span></div>
+                                                                    </div>
+                                                                    <button type="button" class="cloud-copy-btn" @click="cloudCopyRekening()" x-text="cloudCopied === 'rekening' ? 'Tersalin' : 'Salin'"></button>
+                                                                </div>
+                                                                <div class="cloud-pay-note">Transfer sesuai nominal agar mudah dicek. Aktivasi paling lama 1×24 jam.</div>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="cloud-transfer-box">
+                                                            <button type="button" class="cloud-transfer-toggle" @click="cloudShowTransferSteps = !cloudShowTransferSteps" :aria-expanded="cloudShowTransferSteps ? 'true' : 'false'">
+                                                                <i class="fas" :class="cloudShowTransferSteps ? 'fa-caret-down' : 'fa-caret-right'"></i>
+                                                                <span>Lihat cara transfer</span>
+                                                            </button>
+                                                            <div class="cloud-transfer-steps" x-show="cloudShowTransferSteps">
+                                                                <ol>
+                                                                    <li>Buka aplikasi m-banking / e-wallet Anda.</li>
+                                                                    <li>Pilih transfer ke rekening bank lain / antar bank.</li>
+                                                                    <li>Masukkan nomor rekening <b>003913400778</b> (bluAccount) a.n. <b>CEPI ANANDA</b>.</li>
+                                                                    <li>Masukkan nominal persis seperti di atas, termasuk 3 digit kode unik.</li>
+                                                                    <li>Selesaikan transfer dan simpan bukti transaksi.</li>
+                                                                    <li>Kirim bukti + email akun ke WhatsApp <b>087875041643</b>.</li>
+                                                                    <li>Aktivasi paling lama 1×24 jam.</li>
+                                                                </ol>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="cloud-alert success cloud-pay-sent" x-show="cloudPaymentSent">
+                                                            <i class="fas fa-circle-check"></i>
+                                                            <span x-text="cloudMessage || 'Konfirmasi terkirim. Admin akan memverifikasi pembayaran Anda, aktivasi paling lama 1×24 jam.'"></span>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <div class="cloud-alert error" x-show="cloudError">
+                                    <i class="fas fa-circle-exclamation"></i>
+                                    <span x-text="cloudError"></span>
                                 </div>
-
-                                <!-- Akun -->
-                                <div x-show="cloudTab==='akun'" class="space-y-3">
-                                    <div class="field"><label class="label">Email</label><input type="email" class="input" x-model="cloudForm.email"></div>
-                                    <div class="field"><label class="label">Kata Sandi</label><div class="flex gap-2"><input :type="cloudShowPassword ? 'text' : 'password'" class="input" x-model="cloudForm.password"><button type="button" class="btn btn-ghost btn-sm" @click="cloudShowPassword=!cloudShowPassword" :aria-label="cloudShowPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'"><svg x-show="!cloudShowPassword" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><svg x-show="cloudShowPassword" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg></button></div></div>
-                                    <div class="field"><label class="label">Nama Pemilik</label><input type="text" class="input" x-model="cloudForm.nama"></div>
-                                    <div class="field"><label class="label">Nama Toko</label><input type="text" class="input" x-model="cloudForm.storeName"></div>
-                                    <div class="field"><label class="label">Alamat</label><input type="text" class="input" x-model="cloudForm.address"></div>
-                                    <div class="field"><label class="label">Telepon</label><input type="text" class="input" x-model="cloudForm.phone"></div>
-                                    <div class="field"><label class="label">PIN Admin (3-6 digit)</label><input type="text" class="input" x-model="cloudForm.adminPin"></div>
-                                    <div class="field"><label class="label">PIN Kasir (opsional)</label><input type="text" class="input" x-model="cloudForm.kasirPin"></div>
-                                    <div class="field"><label class="label">Nama Kasir</label><input type="text" class="input" x-model="cloudForm.kasirName"></div>
-                                    <div class="flex gap-2 flex-wrap">
-                                        <button type="button" class="btn btn-primary" @click="cloudRegister()" :disabled="cloudBusy">Daftar & Aktifkan Cloud</button>
-                                        <button type="button" class="btn btn-outline" @click="cloudLogin()" :disabled="cloudBusy">Masuk Akun</button>
-                                        <button type="button" class="btn btn-ghost" @click="cloudLogout()" :disabled="cloudBusy">Keluar</button>
-                                    </div>
-                                    <p class="text-xs text-muted">Untuk perangkat baru, cukup masuk dengan email dan kata sandi. Data toko akan otomatis menyesuaikan.</p>
+                                <div class="cloud-alert success" x-show="cloudMessage && !(cloudTab === 'langganan' && cloudLanggananView === 'payment' && cloudPaymentSent)">
+                                    <i class="fas fa-circle-check"></i>
+                                    <span x-text="cloudMessage"></span>
                                 </div>
+                            </div>
 
-                                <!-- Langganan -->
-                                <div x-show="cloudTab==='langganan'" class="space-y-3">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <div class="text-sm">Status: <b x-text="cloudPlanLabel"></b></div>
-                                        <div class="text-xs text-muted" x-show="cloudStore">Toko: <span x-text="cloudStore.name"></span></div>
+                            <div class="cloud-modal-foot">
+                                <template x-if="!cloudIsConnected()">
+                                    <div class="cloud-foot-auth">
+                                        <template x-if="cloudAuthMode === 'masuk'">
+                                            <div class="cloud-foot-col">
+                                                <button type="button" class="btn cloud-btn-primary cloud-btn-block" @click="cloudLogin()" :disabled="cloudBusy">
+                                                    <i class="fas fa-spinner fa-spin" x-show="cloudBusy"></i>
+                                                    <span x-text="cloudBusy ? 'Memproses...' : 'Masuk'"></span>
+                                                </button>
+                                                <div class="cloud-auth-switch">Belum punya akun? <button type="button" @click="cloudSwitchAuth('daftar')">Daftar</button></div>
+                                            </div>
+                                        </template>
+                                        <template x-if="cloudAuthMode === 'daftar'">
+                                            <div class="cloud-foot-row">
+                                                <button type="button" class="btn cloud-btn-outline cloud-btn-back" x-show="cloudRegStep > 1" @click="cloudRegBack()" :disabled="cloudBusy">Kembali</button>
+                                                <button type="button" class="btn cloud-btn-primary cloud-btn-flex" x-show="cloudRegStep < 3" @click="cloudRegNext()">
+                                                    Lanjut
+                                                </button>
+                                                <button type="button" class="btn cloud-btn-primary cloud-btn-flex" x-show="cloudRegStep === 3" @click="cloudRegister()" :disabled="cloudBusy">
+                                                    <i class="fas fa-spinner fa-spin" x-show="cloudBusy"></i>
+                                                    <span x-text="cloudBusy ? 'Mendaftarkan...' : 'Daftar & Aktifkan Cloud'"></span>
+                                                </button>
+                                            </div>
+                                        </template>
                                     </div>
-                                    <template x-if="cloudStore && cloudStore.subscription">
-                                        <div class="text-xs text-muted">
-                                            Berakhir: <span x-text="cloudStore.subscription.ends_at || '-' "></span>
+                                </template>
+                                <template x-if="cloudIsConnected()">
+                                    <div class="cloud-foot-auth">
+                                        <div class="cloud-foot-row" x-show="cloudTab === 'akun'">
+                                            <button type="button" class="btn cloud-btn-outline" @click="cloudLogout()" :disabled="cloudBusy">
+                                                <i class="fas fa-right-from-bracket"></i> Keluar
+                                            </button>
+                                            <button type="button" class="btn cloud-btn-primary cloud-btn-flex" @click="cloudSetTab('langganan')">
+                                                <i class="fas fa-crown"></i> Kelola Langganan
+                                            </button>
                                         </div>
-                                    </template>
-
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <!-- Paket Bulanan -->
-                                        <div class="card card-pad text-left" :style="cloudSelectedPlan==='monthly' ? 'border:2px solid var(--primary)' : ''">
-                                            <div class="text-sm font-semibold">Paket Bulanan</div>
-                                            <div class="text-3xl font-extrabold mt-1" style="color:var(--primary)">Rp25.000</div>
-                                            <div class="text-xs text-muted mt-1">Masa aktif 30 hari</div>
-                                            <ul class="text-xs space-y-1 mt-3" style="list-style:none;padding:0">
-                                                <li><i class="fas fa-check text-success"></i> Sinkron data antar perangkat</li>
-                                                <li><i class="fas fa-check text-success"></i> Perangkat tanpa batas</li>
-                                                <li><i class="fas fa-check text-success"></i> Penyimpanan cloud</li>
-                                                <li><i class="fas fa-check text-success"></i> Backup & pemulihan data</li>
-                                            </ul>
-                                            <button type="button" class="btn btn-primary btn-sm btn-block mt-3" @click="cloudSelectPlan('monthly')">Pilih Bulanan</button>
+                                        <div class="cloud-foot-row cloud-foot-end" x-show="cloudTab === 'langganan' && cloudLanggananView === 'plans'">
+                                            <button type="button" class="btn cloud-btn-primary cloud-btn-pay" @click="cloudGoPayment()">
+                                                Lanjut ke pembayaran <i class="fas fa-arrow-right"></i>
+                                            </button>
                                         </div>
-                                        <!-- Paket Tahunan -->
-                                        <div class="card card-pad text-left" :style="cloudSelectedPlan==='yearly' ? 'border:2px solid var(--primary)' : ''">
-                                            <div class="text-sm font-semibold">Paket Tahunan</div>
-                                            <div class="text-3xl font-extrabold mt-1" style="color:var(--primary)">Rp250.000</div>
-                                            <div class="text-xs text-muted mt-1">Masa aktif 365 hari</div>
-                                            <ul class="text-xs space-y-1 mt-3" style="list-style:none;padding:0">
-                                                <li><i class="fas fa-check text-success"></i> Semua fitur paket bulanan</li>
-                                                <li><i class="fas fa-check text-success"></i> Hemat 2 bulan (vs bulanan)</li>
-                                                <li><i class="fas fa-check text-success"></i> Prioritas aktivasi</li>
-                                                <li><i class="fas fa-check text-success"></i> Dukungan penuh 1 tahun</li>
-                                            </ul>
-                                            <button type="button" class="btn btn-primary btn-sm btn-block mt-3" @click="cloudSelectPlan('yearly')">Pilih Tahunan</button>
-                                        </div>
-                                    </div>
-
-                                    <!-- Pembayaran -->
-                                    <div class="card card-pad" style="background:var(--bg-alt)">
-                                        <div class="text-sm font-semibold mb-2">Pembayaran</div>
-                                        <div class="text-xs text-muted mb-2">Paket dipilih: <b x-text="cloudSelectedPlan==='yearly' ? 'Tahunan' : 'Bulanan'"></b></div>
-                                        <div class="text-2xl font-extrabold" style="color:var(--primary)">
-                                            <span x-text="cloudSelectedPlan==='yearly' ? 'Rp250.000' : 'Rp25.000'"></span>
-                                        </div>
-                                        <div class="text-xs text-muted mt-1">Nominal transfer hari ini (tambahkan kode unik 3 digit)</div>
-                                        <div class="text-xs space-y-1 mt-2" style="text-align:left">
-                                            <div><b>Cara transfer:</b></div>
-                                            <div>1. Buka aplikasi m-banking / e-wallet Anda.</div>
-                                            <div>2. Pilih transfer ke rekening bank lain / antar bank.</div>
-                                            <div>3. Masukkan nomor rekening <b>003913400778</b> (bluAccount) a.n. <b>CEPI ANANDA</b>.</div>
-                                            <div>4. Masukkan nominal sesuai paket yang dipilih (tambahkan kode unik 3 digit agar mudah dicek).</div>
-                                            <div>5. Selesaikan transfer dan simpan bukti transaksi.</div>
-                                            <div>6. Kirim bukti + email akun ke WhatsApp <b>087875041643</b>.</div>
-                                            <div>7. Aktivasi paling lama 1x24 jam.</div>
-                                        </div>
-                                        <div class="text-xs space-y-1 mt-3">
-                                            <div>Transfer ke <b>bluAccount 003913400778</b></div>
-                                            <div>a.n. <b>CEPI ANANDA</b></div>
-                                            <div>Kirim bukti ke WhatsApp <b>087875041643</b> beserta email akun.</div>
-                                            <div>Aktivasi paling lama 1x24 jam.</div>
-                                            <div style="color:var(--danger)">Lakukan transfer hari ini agar aktivasi cepat.</div>
-                                        </div>
-                                        <div class="flex flex-wrap gap-2 mt-3">
-                                            <button type="button" class="btn btn-primary btn-sm" @click="cloudNotifyPayment()" :disabled="cloudBusy">Konfirmasi Pembayaran</button>
-                                            <button type="button" class="btn btn-outline btn-sm" @click="navigator.clipboard && navigator.clipboard.writeText('003913400778').then(()=>cloudMessage='Nomor rekening disalin.')">Salin No. Rekening</button>
-                                            <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" :href="'https://wa.me/6287875041643?text=' + encodeURIComponent('Halo, saya sudah transfer untuk aktivasi TokoCetak Cloud. Email akun: ' + (cloudAccountEmail||'') + ', paket: ' + (cloudSelectedPlan==='yearly'?'Tahunan':'Bulanan') + '. Berikut bukti transfer.')">Kirim Bukti WA</a>
-                                            <button type="button" class="btn btn-ghost btn-sm" @click="cloudRefreshMe()" :disabled="cloudBusy">Cek Status</button>
+                                        <div class="cloud-foot-row cloud-foot-end" x-show="cloudTab === 'langganan' && cloudLanggananView === 'payment'">
+                                            <a class="btn cloud-btn-outline" :href="cloudWaLink" target="_blank" rel="noopener">
+                                                <i class="fab fa-whatsapp"></i> Kirim bukti via WhatsApp
+                                            </a>
+                                            <button type="button" class="btn cloud-btn-primary" @click="cloudConfirmTransfer()" :disabled="cloudBusy">
+                                                <i class="fas fa-spinner fa-spin" x-show="cloudBusy"></i>
+                                                <span x-text="cloudBusy ? 'Mengirim...' : 'Saya sudah transfer'"></span>
+                                            </button>
                                         </div>
                                     </div>
-
-                                    <div class="text-xs" x-show="cloudReadOnly" style="color:var(--danger)">Langganan habis: aplikasi baca-saja.</div>
-                                </div>
-
-                                <div class="text-xs" x-show="cloudSyncStatus" x-text="cloudSyncStatus"></div>
-                                <div class="text-xs" x-show="cloudMessage" style="color:var(--success)" x-text="cloudMessage"></div>
-                                <div class="text-xs" x-show="cloudError" style="color:var(--danger)" x-text="cloudError"></div>
+                                </template>
                             </div>
                         </div>
                     </div>
