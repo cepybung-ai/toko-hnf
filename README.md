@@ -33,7 +33,7 @@ Pemasangan PWA membutuhkan HTTPS. Buka alamat aplikasi resmi di browser HP:
 
 ### Lewat APK
 
-Repo ini tidak berisi file APK maupun proyek Android. Jika aplikasi dipasang melalui APK, APK tersebut adalah pembungkus WebView terpisah yang harus memuat aplikasi dari alamat resmi yang sama atau menyalin seluruh isi repo dengan `index.html` tetap di root. Jangan mengubah alamat web aplikasi karena data lokal pengguna terikat pada alamat/origin tersebut.
+Pembungkus Android (Capacitor) ada di folder `mobile/` dengan `appId` `com.tokocetak.app` dan nama aplikasi TokoCetak. APK tidak disimpan di repo; file APK dibangun melalui GitHub Actions (artifact `tokocetak-android-debug`) atau secara lokal (lihat bagian **Cara build & rilis**). Pembungkus ini memuat alamat resmi yang sama sehingga data lokal tetap aman. Jangan mengubah alamat web aplikasi karena data lokal pengguna terikat pada alamat/origin tersebut.
 
 ## Instal di PC
 
@@ -43,7 +43,7 @@ Repo ini tidak berisi file APK maupun proyek Android. Jika aplikasi dipasang mel
 2. Klik ikon **Instal** di ujung kanan bilah alamat, atau menu browser → **Instal TokoCetak**.
 3. Aplikasi akan muncul sebagai jendela terpisah dan bisa dibuka offline setelah pembukaan pertama.
 
-Di Firefox atau browser lain, aplikasi tetap bisa dipakai lewat tab biasa. Tidak ada file `.exe`/installer desktop di repo ini; bila diperlukan installer desktop, kemas secara terpisah sebagai pembungkus web dengan alamat yang sama.
+Di Firefox atau browser lain, aplikasi tetap bisa dipakai lewat tab biasa. Untuk versi desktop, tersedia pembungkus Electron di folder `desktop/` yang menghasilkan installer dan portable EXE Windows (artifact `tokocetak-windows`); file `.exe` tidak disimpan di repo dan dibangun melalui GitHub Actions atau secara lokal (lihat bagian **Cara build & rilis**).
 
 ### Menjalankan lokal di komputer
 
@@ -113,14 +113,43 @@ Aplikasi web/PWA ini tidak memiliki proses build: tidak ada `npm install`, bundl
 4. Commit dan push ke branch `main` tanpa menulis ulang riwayat git. GitHub Pages akan menyajikan file dari root repo (`.nojekyll` sudah tersedia).
 5. Pengguna akan melihat banner **Versi baru tersedia** saat pengecekan versi berikutnya; data di perangkat tidak hilang.
 
-### Build APK / aplikasi desktop (opsional, di luar repo)
+### Build APK Android (Capacitor)
 
-Repo ini tidak menyediakan proyek Android, Electron, atau skrip build APK/EXE. Jika membutuhkan paket APK atau desktop:
+Pembungkus Android ada di `mobile/` dan memuat alamat aplikasi resmi yang tidak berubah. Prasyarat: Node.js 24, JDK 21, dan Android SDK (`platform-tools`, `platforms;android-37.0`, `build-tools;37.0.0`).
 
-- Buat proyek pembungkus WebView/desktop terpisah di repo lain.
-- Arahkan pembungkus ke alamat aplikasi resmi yang tidak berubah, atau salin seluruh isi repo dengan `index.html` tetap di root dan path aset relatif tetap sama.
+```bash
+cd mobile
+npm ci
+npx cap sync android
+cd android
+./gradlew assembleDebug --no-daemon
+```
+
+Hasil build: `mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Build aplikasi desktop Windows (Electron)
+
+Pembungkus Electron ada di `desktop/` dan memuat alamat aplikasi resmi yang tidak berubah. Build installer/portable EXE sebaiknya dijalankan di Windows.
+
+```bash
+cd desktop
+npm ci
+npm run dist
+```
+
+Hasil build: `desktop/dist/*.exe` (installer NSIS dan versi portable). Untuk menjalankan langsung saat pengembangan: `npm start`.
+
+### Build otomatis lewat GitHub Actions
+
+Workflow `.github/workflows/build-apps.yml` membangun APK Android (debug) dan EXE Windows secara otomatis saat ada push ke `main` yang mengubah `mobile/`, `desktop/`, atau file workflow itu sendiri, atau saat dijalankan manual lewat tab **Actions**:
+
+- `tokocetak-android-debug`: artifact berisi `app-debug.apk`.
+- `tokocetak-windows`: artifact berisi installer dan portable `.exe`.
+
+Catatan keamanan & kompatibilitas:
+
 - Jangan menyimpan file `.apk`, `.aab`, `.exe`, keystore, atau `.env` di repo ini; semuanya sudah masuk `.gitignore`.
-- Tidak ada `appId` atau konfigurasi database di repo ini, jadi tidak ada identitas aplikasi internal yang perlu diubah saat penggantian nama tampilan menjadi TokoCetak.
+- Jangan mengubah `appId`/`applicationId` (`com.tokocetak.app`), alamat web resmi, atau kunci penyimpanan `toko_hnf_*` agar data pengguna lama dan pembaruan aplikasi tetap kompatibel.
 
 ## Teknologi
 
@@ -133,3 +162,5 @@ Repo ini tidak menyediakan proyek Android, Electron, atau skrip build APK/EXE. J
 - Font Awesome 6.5.2 (lokal di `vendor/`)
 - html5-qrcode 2.3.8 (lokal di `vendor/`)
 - Service Worker + Web App Manifest (PWA)
+- Capacitor 9 (pembungkus Android di `mobile/`)
+- Electron + electron-builder (pembungkus desktop Windows di `desktop/`)
