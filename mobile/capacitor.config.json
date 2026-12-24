@@ -1,0 +1,12 @@
+{
+  "appId": "com.tokocetak.app",
+  "appName": "TokoCetak",
+  "webDir": "www",
+  "server": {
+    "url": "https://cepybung-ai.github.io/toko-hnf/",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
