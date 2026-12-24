@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#6366f1">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Toko HNF">
+    <meta name="apple-mobile-web-app-title" content="TokoCetak">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <title>TOKO HNF — Kasir, Stok & Dashboard</title>
+    <title>TokoCetak — Kasir, Stok & Dashboard</title>
 
     <!-- PWA: bisa dipasang & dibuka saat offline -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -22,7 +22,7 @@
 
     <!-- Tailwind CSS (utility layout) -->
     <script src="vendor/tailwindcss.js"></script>
-    <!-- Design system Toko HNF -->
+    <!-- Design system TokoCetak -->
     <link rel="stylesheet" href="style.css">
     <!-- Chart.js -->
     <script src="vendor/chart.umd.min.js"></script>
@@ -174,7 +174,7 @@
                                 <span class="avatar" x-text="currentUserName.charAt(0).toUpperCase()"></span>
                                 <div class="min-w-0">
                                     <div class="name truncate" x-text="currentUserName"></div>
-                                    <div class="role" x-text="roleName + ' • Toko HNF'"></div>
+                                    <div class="role" x-text="roleName + ' • TokoCetak'"></div>
                                 </div>
                             </div>
                             <button type="button" class="profile-menu-item" @click="openProfileModal()">
@@ -1894,7 +1894,7 @@
                     <span class="avatar" x-text="currentUserName.charAt(0).toUpperCase()"></span>
                     <div class="min-w-0 flex-1">
                         <div class="name truncate" x-text="currentUserName"></div>
-                        <div class="role" x-text="roleName + ' • Toko HNF'"></div>
+                        <div class="role" x-text="roleName + ' • TokoCetak'"></div>
                     </div>
                     <span class="badge" :class="currentUserRole === 'admin' ? 'badge-primary' : 'badge-info'" x-text="roleName"></span>
                     <button type="button" class="sheet-close" @click="mobileProfileOpen = false" aria-label="Tutup menu">
@@ -2012,7 +2012,7 @@
                     </template>
                 </tbody>
             </table>
-            <p style="margin-top:16px">— Laporan dibuat otomatis oleh aplikasi Toko HNF —</p>
+            <p style="margin-top:16px">— Laporan dibuat otomatis oleh aplikasi TokoCetak —</p>
         </div>
     </div>
 
@@ -2482,7 +2482,7 @@
                     <span class="avatar" style="width:44px;height:44px;font-size:16px" x-text="currentUserName.charAt(0).toUpperCase()"></span>
                     <div class="min-w-0">
                         <div class="font-bold text-sm truncate" x-text="currentUserName"></div>
-                        <div class="text-xs text-muted" x-text="roleName + ' • Toko HNF'"></div>
+                        <div class="text-xs text-muted" x-text="roleName + ' • TokoCetak'"></div>
                     </div>
                     <span class="badge" :class="currentUserRole === 'admin' ? 'badge-primary' : 'badge-info'" x-text="roleName"></span>
                 </div>

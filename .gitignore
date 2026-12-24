@@ -7,3 +7,23 @@ Thumbs.db
 _test_login.html
 _measure*.html
 _mobile_view.html
+
+# Paket aplikasi (APK / desktop)
+*.apk
+*.aab
+*.exe
+*.msi
+*.ipa
+
+# Sertifikat & keystore
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*keystore*
+
+# Konfigurasi rahasia
+.env
+.env.*

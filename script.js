@@ -1,5 +1,5 @@
 /* ============================================================
-   TOKO HNF — Kasir, Stok, Fotocopy & ATK
+   TokoCetak — Kasir, Stok, Fotocopy & ATK
    Logika aplikasi (Alpine.js) + Chart.js
    ============================================================ */
 
@@ -18,7 +18,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
@@ -83,7 +83,7 @@ function tokoApp() {
         visiblePin: null,
 
         /* ---------- Profil toko ---------- */
-        storeName: 'TOKO HNF',
+        storeName: 'TokoCetak',
         storeAddress: 'Jl. Raya Pendidikan No. 12',
         storePhone: '0812-3456-7890',
         storeFooter: 'Terima Kasih, Selamat Belanja Kembali!',
@@ -2465,7 +2465,7 @@ function tokoApp() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'laporan-toko-hnf-' + this.dayKey(new Date()) + '.csv';
+            a.download = 'laporan-tokocetak-' + this.dayKey(new Date()) + '.csv';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);

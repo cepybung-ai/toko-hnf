@@ -1,5 +1,5 @@
 /* ============================================================
-   TOKO HNF — Service Worker (mode offline / PWA)
+   TokoCetak — Service Worker (mode offline / PWA)
    ------------------------------------------------------------
    Aturan singkat:
    - Semua file aplikasi (index.html, script.js, style.css, vendor/*,
@@ -13,7 +13,7 @@
      service worker baru dengan cache baru.
    ============================================================ */
 
-const SW_VERSION = '1.2.0';
+const SW_VERSION = '1.3.0';
 const CACHE_NAME = 'toko-hnf-' + SW_VERSION;
 const CACHE_PREFIX = 'toko-hnf-';
 
@@ -116,7 +116,7 @@ async function cacheFirst(request, cacheKeyUrl) {
 function offlineResponse(request) {
     if (request && request.mode === 'navigate') {
         return new Response(
-            '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Toko HNF — Offline</title><style>body{font-family:system-ui,sans-serif;background:#f3f5fb;color:#0f172a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}div{max-width:420px}h1{font-size:20px;margin:0 0 8px}p{color:#475569;font-size:14px;line-height:1.6;margin:0}</style></head><body><div><h1>Aplikasi belum tersimpan untuk offline</h1><p>Buka aplikasi sekali saat ada internet, lalu halaman ini bisa dipakai lagi tanpa internet.</p></div></body></html>',
+            '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TokoCetak — Offline</title><style>body{font-family:system-ui,sans-serif;background:#f3f5fb;color:#0f172a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}div{max-width:420px}h1{font-size:20px;margin:0 0 8px}p{color:#475569;font-size:14px;line-height:1.6;margin:0}</style></head><body><div><h1>Aplikasi belum tersimpan untuk offline</h1><p>Buka aplikasi sekali saat ada internet, lalu halaman ini bisa dipakai lagi tanpa internet.</p></div></body></html>',
             { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
         );
     }
