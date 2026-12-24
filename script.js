@@ -23,7 +23,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
@@ -170,6 +170,7 @@ function tokoApp() {
         printerDevices: { bluetooth: [], usb: [] },
         printerBusy: false,
         printerStatus: '',
+        printerAlert: { open: false, title: '', message: '', showSettings: false },
         _printing: false,
         konflikStok: [],
         printTrx: { waktu: '', kasir: '', items: [], subtotal: 0, diskon: 0, diskonTipe: null, diskonNilai: 0, total: 0, bayar: 0, kembalian: 0 },
@@ -342,7 +343,8 @@ function tokoApp() {
 
             // Jangan muat ulang saat ada transaksi/formulir yang belum selesai
             const busyModal = this.showSuccess || this.showBarangModal || this.showRestokModal || this.showProfileModal
-                || this.showUserModal || this.showScanModal || this.showJasaModal || this.showFotoModal || this.confirmDialog.open;
+                || this.showUserModal || this.showScanModal || this.showJasaModal || this.showFotoModal || this.confirmDialog.open
+                || this.printerAlert.open;
             if (busyModal) {
                 this.notify('Selesaikan transaksi atau tutup formulir dulu sebelum memperbarui', 'info');
                 return;
@@ -3024,6 +3026,77 @@ function tokoApp() {
             }
         },
 
+        printerAlertShow(title, message, opts = {}) {
+            const msg = message || 'Printer belum terhubung. Pastikan printer menyala dan sudah terpasang di perangkat ini.';
+            this.printerStatus = msg;
+            this.printerAlert = {
+                open: true,
+                title: title || 'Printer Belum Terhubung',
+                message: msg,
+                showSettings: opts.showSettings !== undefined
+                    ? !!opts.showSettings
+                    : (this.currentUserRole === 'admin' && this.activeTab !== 'settings')
+            };
+        },
+
+        printerAlertClose() {
+            this.printerAlert.open = false;
+        },
+
+        printerAlertOpenSettings() {
+            this.printerAlert.open = false;
+            this.go('settings');
+            this.$nextTick(() => {
+                const el = document.getElementById('printerCard');
+                if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        },
+
+        async printerCheckConnection(mode, plugin) {
+            const fail = (title, message) => ({ ok: false, title, message });
+            if (mode === 'bluetooth') {
+                if (!this.printer.bluetoothAddress) {
+                    return fail('Printer Bluetooth Belum Terhubung', 'Belum ada printer Bluetooth yang dipilih.\n\nBuka Pengaturan → Printer Struk, cari printer, lalu pilih dan simpan printer terlebih dahulu.');
+                }
+                try {
+                    const res = await plugin.listBluetoothDevices();
+                    if (res && res.enabled === false) {
+                        return fail('Printer Bluetooth Belum Terhubung', 'Bluetooth sedang tidak aktif.\n\nNyalakan Bluetooth, lalu pastikan printer thermal sudah menyala dan terpasang di Pengaturan Bluetooth Android.');
+                    }
+                    const list = (res && Array.isArray(res.devices)) ? res.devices : (Array.isArray(res) ? res : []);
+                    const addr = String(this.printer.bluetoothAddress || '').toUpperCase();
+                    const found = list.find(d => String((d && d.address) || '').toUpperCase() === addr);
+                    if (!found) {
+                        return fail('Printer Bluetooth Belum Terhubung', 'Printer ' + (this.printer.bluetoothName || addr) + ' belum terhubung atau belum dipasangkan.\n\nPastikan printer menyala dan sudah dipasangkan di Pengaturan Bluetooth Android, lalu coba lagi.');
+                    }
+                    if (found.name) this.printer.bluetoothName = String(found.name);
+                    return { ok: true, plugin };
+                } catch (e) {
+                    const msg = (e && e.message) ? e.message : 'pemeriksaan Bluetooth gagal';
+                    return fail('Printer Bluetooth Belum Terhubung', 'Printer Bluetooth belum terhubung atau izin Bluetooth belum diberikan.\n\n' + msg);
+                }
+            }
+            if (mode === 'usb') {
+                if (!this.printer.usbDeviceId) {
+                    return fail('Printer USB Belum Terhubung', 'Belum ada printer USB yang dipilih.\n\nBuka Pengaturan → Printer Struk, sambungkan printer lewat USB OTG, lalu pilih dan simpan printer terlebih dahulu.');
+                }
+                try {
+                    const res = await plugin.listUsbDevices();
+                    const list = (res && Array.isArray(res.devices)) ? res.devices : (Array.isArray(res) ? res : []);
+                    const found = list.find(d => String((d && d.deviceId) || '') === String(this.printer.usbDeviceId));
+                    if (!found) {
+                        return fail('Printer USB Belum Terhubung', 'Printer USB ' + (this.printer.usbName || ('ID ' + this.printer.usbDeviceId)) + ' tidak terdeteksi.\n\nPeriksa kabel USB OTG, pastikan printer menyala, lalu sambungkan kembali.');
+                    }
+                    if (found.name) this.printer.usbName = String(found.name);
+                    return { ok: true, plugin };
+                } catch (e) {
+                    const msg = (e && e.message) ? e.message : 'pemeriksaan USB gagal';
+                    return fail('Printer USB Belum Terhubung', 'Printer USB belum terhubung atau gagal diperiksa.\n\n' + msg);
+                }
+            }
+            return { ok: true, plugin };
+        },
+
         async printerRefreshDevices() {
             if (this.printerBusy) return;
             const plugin = this.printerPlugin();
@@ -3070,11 +3143,11 @@ function tokoApp() {
             this.printer.paperWidth = Number(this.printer.paperWidth) === 80 ? 80 : 58;
             this.printer.autoPrint = !!this.printer.autoPrint;
             if (mode === 'bluetooth' && !this.printer.bluetoothAddress) {
-                this.notify('Pilih printer Bluetooth terlebih dahulu', 'error');
+                this.printerAlertShow('Printer Bluetooth Belum Terhubung', 'Pilih printer Bluetooth terlebih dahulu.\n\nTekan Cari Printer Bluetooth, pilih printer yang terdeteksi, lalu simpan.', { showSettings: false });
                 return;
             }
             if (mode === 'usb' && !this.printer.usbDeviceId) {
-                this.notify('Pilih printer USB terlebih dahulu', 'error');
+                this.printerAlertShow('Printer USB Belum Terhubung', 'Pilih printer USB terlebih dahulu.\n\nSambungkan printer lewat USB OTG, tekan Cari Printer USB, pilih printer, lalu simpan.', { showSettings: false });
                 return;
             }
             const bt = (this.printerDevices.bluetooth || []).find(d => d.address === this.printer.bluetoothAddress);
@@ -3256,13 +3329,14 @@ function tokoApp() {
         },
 
         async cetakStrukData(trx, isTest = false) {
+            if (this.printerBusy) return;
             const snap = this.receiptSnapshot(trx);
             const mode = (this.printer && this.printer.mode) || 'system';
             const plugin = this.printerPlugin();
             if (mode === 'bluetooth' || mode === 'usb') {
                 if (!plugin) {
                     if (this.printerIsNative()) {
-                        this.notify('Printer thermal belum tersedia di APK ini. Perbarui APK.', 'error');
+                        this.printerAlertShow('Printer Belum Terhubung', 'Fitur printer thermal belum tersedia di APK ini. Perbarui APK TokoCetak terlebih dahulu.');
                         return;
                     }
                     // Di browser/PC: pakai dialog cetak sistem sebagai cadangan.
@@ -3270,18 +3344,25 @@ function tokoApp() {
                     this._printing = true;
                     document.body.setAttribute('data-print', 'receipt');
                     document.body.setAttribute('data-paper', String(this.printer && this.printer.paperWidth === 80 ? 80 : 58));
-                    setTimeout(() => window.print(), 120);
-                    return;
-                }
-                if (mode === 'bluetooth' && !this.printer.bluetoothAddress) {
-                    this.notify('Pilih printer Bluetooth terlebih dahulu di Pengaturan', 'error');
-                    return;
-                }
-                if (mode === 'usb' && !this.printer.usbDeviceId) {
-                    this.notify('Pilih printer USB terlebih dahulu di Pengaturan', 'error');
+                    setTimeout(() => {
+                        window.print();
+                        setTimeout(() => { if (this._printing) this.finishPrinting(); }, 60000);
+                    }, 120);
                     return;
                 }
                 this.printerBusy = true;
+                this.printerStatus = 'Memeriksa koneksi printer...';
+                let check;
+                try {
+                    check = await this.printerCheckConnection(mode, plugin);
+                } catch (e) {
+                    check = { ok: false, title: 'Printer Belum Terhubung', message: 'Gagal memeriksa koneksi printer: ' + ((e && e.message) ? e.message : 'tidak diketahui') };
+                }
+                if (!check || !check.ok) {
+                    this.printerBusy = false;
+                    this.printerAlertShow((check && check.title) || 'Printer Belum Terhubung', (check && check.message) || 'Printer belum terhubung. Pastikan printer menyala dan sudah terpasang.');
+                    return;
+                }
                 this.printerStatus = isTest ? 'Mengirim tes cetak...' : 'Mengirim struk ke printer...';
                 try {
                     const bytes = this.buildEscPosReceipt(snap);
@@ -3296,9 +3377,9 @@ function tokoApp() {
                     this.printerStatus = isTest ? 'Tes cetak terkirim. Periksa kertas printer.' : 'Struk berhasil dikirim ke printer.';
                     this.notify(isTest ? 'Tes cetak dikirim ke printer' : 'Struk dikirim ke printer');
                 } catch (e) {
-                    const msg = (e && e.message) ? e.message : 'Gagal mencetak ke printer';
-                    this.printerStatus = 'Gagal cetak: ' + msg;
-                    this.notify('Gagal cetak: ' + msg, 'error');
+                    const raw = (e && e.message) ? e.message : 'Gagal mencetak ke printer';
+                    this.printerStatus = 'Gagal cetak: ' + raw;
+                    this.printerAlertShow('Printer Belum Terhubung', 'Printer belum terhubung atau gagal mencetak.\n\nPastikan printer menyala, kertas terpasang, dan koneksi printer stabil.\n\nDetail: ' + raw);
                 } finally {
                     this.printerBusy = false;
                 }
@@ -3306,6 +3387,16 @@ function tokoApp() {
             }
 
             // Dialog cetak sistem (browser / PC / APK bila printer punya driver).
+            // Di aplikasi Windows, pastikan ada printer yang terpasang sebelum membuka dialog cetak.
+            if (window.tokoDesktop && typeof window.tokoDesktop.listPrinters === 'function') {
+                try {
+                    const printers = await window.tokoDesktop.listPrinters();
+                    if (Array.isArray(printers) && printers.length === 0) {
+                        this.printerAlertShow('Printer Belum Terhubung', 'Tidak ada printer yang terpasang di komputer ini.\n\nInstal driver printer thermal terlebih dahulu, lalu coba cetak lagi.');
+                        return;
+                    }
+                } catch (e) { /* lanjut ke dialog cetak sistem */ }
+            }
             this.printTrx = snap;
             this._printing = true;
             document.body.setAttribute('data-print', 'receipt');

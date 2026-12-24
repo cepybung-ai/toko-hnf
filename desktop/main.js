@@ -1,6 +1,23 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, ipcMain } = require('electron');
+const path = require('path');
 
 const APP_URL = 'https://cepybung-ai.github.io/toko-hnf/';
+
+ipcMain.handle('printers:list', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return [];
+  try {
+    const printers = await win.webContents.getPrintersAsync();
+    return (printers || []).map(p => ({
+      name: p.name,
+      displayName: p.displayName || p.name,
+      status: p.status,
+      isDefault: !!p.isDefault
+    }));
+  } catch (e) {
+    return [];
+  }
+});
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -11,6 +28,7 @@ function createWindow() {
     title: 'TokoCetak',
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

@@ -8,13 +8,13 @@ TokoCetak bisa dipakai lewat browser (PWA), APK Android, atau aplikasi Windows. 
 
 Semua rilis ada di halaman **[GitHub Releases TokoCetak](https://github.com/cepybung-ai/toko-hnf/releases/latest)**.
 
-### Versi 1.4.0
+### Versi 1.4.1
 
 | Perangkat | File | Keterangan |
 |-----------|------|------------|
-| Android | [TokoCetak-v1.4.0-android.apk](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-android.apk) | APK siap pasang, mendukung printer thermal Bluetooth & USB OTG langsung |
-| Windows | [TokoCetak-v1.4.0-windows-setup.exe](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-windows-setup.exe) | Installer Windows (pilih folder instalasi) |
-| Windows | [TokoCetak-v1.4.0-windows-portable.exe](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-windows-portable.exe) | Versi portable, bisa langsung dijalankan tanpa instal |
+| Android | [TokoCetak-v1.4.1-android.apk](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.1/TokoCetak-v1.4.1-android.apk) | APK siap pasang, mendukung printer thermal Bluetooth & USB OTG langsung |
+| Windows | [TokoCetak-v1.4.1-windows-setup.exe](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.1/TokoCetak-v1.4.1-windows-setup.exe) | Installer Windows (pilih folder instalasi) |
+| Windows | [TokoCetak-v1.4.1-windows-portable.exe](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.1/TokoCetak-v1.4.1-windows-portable.exe) | Versi portable, bisa langsung dijalankan tanpa instal |
 | Web / PWA | [cepybung-ai.github.io/toko-hnf](https://cepybung-ai.github.io/toko-hnf/) | Langsung buka di browser, bisa dipasang sebagai aplikasi |
 
 > File installer tidak disimpan di dalam repo. Installer diunggah otomatis ke GitHub Releases setiap rilis baru.
@@ -35,7 +35,7 @@ Semua rilis ada di halaman **[GitHub Releases TokoCetak](https://github.com/cepy
 
 ### Lewat APK
 
-1. Unduh [TokoCetak-v1.4.0-android.apk](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-android.apk).
+1. Unduh [TokoCetak-v1.4.1-android.apk](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.1/TokoCetak-v1.4.1-android.apk).
 2. Buka file APK di HP Android.
 3. Jika diminta, izinkan **Instal aplikasi dari sumber ini** untuk aplikasi File/Chrome yang Anda pakai.
 4. Pilih **Instal**, lalu buka **TokoCetak**.
@@ -55,7 +55,7 @@ Atau di Safari iPhone/iPad: tombol **Bagikan** → **Tambahkan ke Layar Utama**.
 
 ### Installer atau portable EXE
 
-1. Unduh [installer Windows](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-windows-setup.exe) atau [versi portable](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-windows-portable.exe).
+1. Unduh [installer Windows](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.1/TokoCetak-v1.4.1-windows-setup.exe) atau [versi portable](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.1/TokoCetak-v1.4.1-windows-portable.exe).
 2. Jika Windows SmartScreen menampilkan peringatan, pilih **More info → Run anyway** (aplikasi dibuat dari repo resmi TokoCetak).
 3. Jalankan **TokoCetak** dari Start Menu / shortcut desktop, atau langsung dari file portable.
 
@@ -67,6 +67,8 @@ Atau di Safari iPhone/iPad: tombol **Bagikan** → **Tambahkan ke Layar Utama**.
 ## Pengaturan printer struk
 
 Buka **Pengaturan → Printer Struk**. Pengaturan ini berlaku khusus untuk perangkat yang sedang dipakai.
+
+Jika printer belum dipilih, printer Bluetooth/USB belum terhubung, Bluetooth nonaktif, atau printer gagal dihubungi saat mencetak, TokoCetak menampilkan **dialog peringatan "Printer Belum Terhubung"** dengan tombol menuju Pengaturan Printer Struk.
 
 ### Dialog Cetak Sistem (browser, PWA, PC)
 
@@ -182,11 +184,11 @@ Hasil: `desktop/dist/*.exe` (installer NSIS dan portable).
 
 ### Rilis otomatis GitHub Actions
 
-Workflow `.github/workflows/build-apps.yml` membangun APK Android dan EXE Windows, lalu otomatis membuat/memperbarui GitHub Release sesuai versi di `version.json` (mis. tag `v1.4.0`) dengan aset:
+Workflow `.github/workflows/build-apps.yml` membangun APK Android dan EXE Windows, lalu otomatis membuat/memperbarui GitHub Release sesuai versi di `version.json` (mis. tag `v1.4.1`) dengan aset:
 
-- `TokoCetak-v1.4.0-android.apk`
-- `TokoCetak-v1.4.0-windows-setup.exe`
-- `TokoCetak-v1.4.0-windows-portable.exe`
+- `TokoCetak-v1.4.1-android.apk`
+- `TokoCetak-v1.4.1-windows-setup.exe`
+- `TokoCetak-v1.4.1-windows-portable.exe`
 
 Workflow berjalan saat push ke `main` yang mengubah `mobile/`, `desktop/`, workflow, atau `version.json`, dan bisa dijalankan manual dari tab **Actions**.
 
@@ -194,6 +196,7 @@ Catatan keamanan: jangan menyimpan `.apk`, `.aab`, `.exe`, keystore, atau `.env`
 
 ## Troubleshooting singkat
 
+- **Muncul dialog "Printer Belum Terhubung":** pastikan printer sudah dipilih di Pengaturan → Printer Struk, printer menyala, Bluetooth aktif/kabel USB OTG terpasang, lalu coba lagi. Di Windows, pastikan driver printer terpasang.
 - **APK tidak mau mencetak Bluetooth:** pastikan printer sudah dipasangkan di Pengaturan Bluetooth Android, izin Bluetooth diberikan, dan printer tidak sedang terhubung ke HP lain.
 - **Printer USB tidak terdeteksi:** gunakan kabel OTG data, pastikan printer menyala, lalu tekan ulang **Cari Printer USB**.
 - **Struk kosong/terpotong:** coba ganti lebar kertas 58 mm ↔ 80 mm dan pastikan kertas thermal terpasang benar.

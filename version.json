@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
-  "tanggal": "2026-12-24",
-  "catatan": "Sinkron cloud lebih aman antar perangkat, cetak struk offline, dukungan printer thermal Bluetooth & USB di APK Android, serta pengaturan printer per perangkat.",
-  "notes": "Data lokal tidak dihapus saat masuk cloud. Transaksi bentrok/oversell tidak dihapus otomatis dan dapat diselesaikan admin dari Pengaturan."
+  "version": "1.4.1",
+  "tanggal": "2026-12-25",
+  "catatan": "Peringatan printer belum terhubung saat cetak, pengecekan printer Bluetooth/USB di APK Android, dan pengecekan printer terpasang di aplikasi Windows.",
+  "notes": "Jika printer belum dipilih, belum terpasang, Bluetooth nonaktif, atau gagal terhubung, TokoCetak menampilkan dialog peringatan dan mengarahkan ke Pengaturan Printer Struk."
 }
