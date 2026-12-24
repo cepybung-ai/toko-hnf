@@ -1,4 +1,4 @@
-name: Build Android and Windows Apps
+name: Build and Release TokoCetak Apps
 
 on:
   push:
@@ -7,11 +7,15 @@ on:
       - 'mobile/**'
       - 'desktop/**'
       - '.github/workflows/build-apps.yml'
+      - 'version.json'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   android:
-    name: Android APK (debug)
+    name: Android APK
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -41,7 +45,7 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Build APK
         run: cd android && ./gradlew assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
@@ -72,3 +76,55 @@ jobs:
         with:
           name: tokocetak-windows
           path: desktop/dist/*.exe
+
+  release:
+    name: Publish GitHub Release
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tokocetak-android-debug
+          path: release-input/android
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tokocetak-windows
+          path: release-input/windows
+
+      - name: Prepare release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./version.json').version")
+          mkdir -p release-assets
+          cp release-input/android/app-debug.apk "release-assets/TokoCetak-v${VERSION}-android.apk"
+          SETUP=$(find release-input/windows -maxdepth 1 -type f -iname '*setup*.exe' | head -n1)
+          PORTABLE=$(find release-input/windows -maxdepth 1 -type f -iname '*.exe' ! -iname '*setup*' | head -n1)
+          test -n "$SETUP"
+          test -n "$PORTABLE"
+          cp "$SETUP" "release-assets/TokoCetak-v${VERSION}-windows-setup.exe"
+          cp "$PORTABLE" "release-assets/TokoCetak-v${VERSION}-windows-portable.exe"
+          ls -lh release-assets
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./version.json').version")
+          TAG="v${VERSION}"
+          NOTES=$(node -e "const v=require('./version.json'); process.stdout.write((v.catatan||'') + '\n\n' + (v.notes||''))")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "TokoCetak ${TAG}" --notes "$NOTES"
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* --target "$GITHUB_SHA" --title "TokoCetak ${TAG}" --notes "$NOTES" --latest
+          fi

@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "tanggal": "2026-12-24",
-  "catatan": "Seragamkan nama aplikasi menjadi TokoCetak, perbarui dokumentasi, dan rapikan konfigurasi repo.",
-  "notes": "Alamat web, kunci penyimpanan data, dan data pengguna tidak diubah."
+  "catatan": "Sinkron cloud lebih aman antar perangkat, cetak struk offline, dukungan printer thermal Bluetooth & USB di APK Android, serta pengaturan printer per perangkat.",
+  "notes": "Data lokal tidak dihapus saat masuk cloud. Transaksi bentrok/oversell tidak dihapus otomatis dan dapat diselesaikan admin dari Pengaturan."
 }

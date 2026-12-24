@@ -1,61 +1,121 @@
 # TokoCetak
 
-Aplikasi kasir dan dashboard toko statis untuk **TokoCetak** — kasir/POS, stok barang, tarif fotocopy & cetak foto, pengeluaran, laporan keuangan, serta cetak struk thermal.
+Aplikasi kasir, stok, dan laporan toko untuk **TokoCetak** — kasir/POS, stok barang, tarif fotocopy & cetak foto, pengeluaran, laporan keuangan, sinkron cloud, dan cetak struk thermal.
 
-Aplikasi berjalan langsung di browser, bisa dipasang sebagai PWA (Progressive Web App), dan tetap bisa dipakai tanpa internet setelah dibuka sekali.
+TokoCetak bisa dipakai lewat browser (PWA), APK Android, atau aplikasi Windows. Aplikasi tetap bisa dipakai tanpa internet; data tersimpan di perangkat dan akan disinkronkan saat koneksi kembali bila Mode Cloud aktif.
 
-## Fitur
+## Unduh installer
 
-- Dashboard omzet, laba, transaksi, stok menipis, dan grafik penjualan.
-- Kasir/POS dengan tab Barang ATK & Jasa, filter kategori, tampilan grid/daftar, pencarian, tombol tambah per pcs/pack, scan kode barang (kamera atau input manual/USB scanner) yang langsung masuk keranjang, muat lebih banyak, keranjang ringkas, pembayaran, kembalian, dan cetak struk.
-- Manajemen stok barang dengan form Tambah/Edit Barang: info barang, satuan pack & dus, stok awal/minimum, harga modal, harga jual pack, serta opsi jual per pcs lengkap dengan estimasi untung dan margin otomatis.
-- Barang Masuk (Restok): cari barang, catat jumlah beli dan harga beli baru per pack/pcs, lihat total belanja dan peringatan perubahan modal, lalu stok, modal terbaru, dan pengeluaran belanja stok tersimpan otomatis.
-- Pengaturan tarif fotocopy, cetak dokumen, dan cetak foto.
-- Pencatatan pengeluaran dan laporan laba rugi.
-- Kelola pengguna (admin/kasir) dengan PIN masing-masing.
-- Potongan harga transaksi (persen atau nominal) dengan tombol aktif/nonaktif di menu Pengaturan.
-- Mode Cloud (TokoCetak Cloud): masuk/daftar akun, sinkron data antar perangkat otomatis, dan langganan (trial, bulanan, tahunan) dengan pembayaran via transfer bank.
-- Tema terang/gelap dan pilihan warna aksen.
-- Format input rupiah otomatis.
-- Tampilan responsif untuk desktop dan mobile.
+Semua rilis ada di halaman **[GitHub Releases TokoCetak](https://github.com/cepybung-ai/toko-hnf/releases/latest)**.
 
-## Instal di HP
+### Versi 1.4.0
 
-### Lewat browser (PWA, disarankan)
+| Perangkat | File | Keterangan |
+|-----------|------|------------|
+| Android | [TokoCetak-v1.4.0-android.apk](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-android.apk) | APK siap pasang, mendukung printer thermal Bluetooth & USB OTG langsung |
+| Windows | [TokoCetak-v1.4.0-windows-setup.exe](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-windows-setup.exe) | Installer Windows (pilih folder instalasi) |
+| Windows | [TokoCetak-v1.4.0-windows-portable.exe](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-windows-portable.exe) | Versi portable, bisa langsung dijalankan tanpa instal |
+| Web / PWA | [cepybung-ai.github.io/toko-hnf](https://cepybung-ai.github.io/toko-hnf/) | Langsung buka di browser, bisa dipasang sebagai aplikasi |
 
-Pemasangan PWA membutuhkan HTTPS. Buka alamat aplikasi resmi di browser HP:
+> File installer tidak disimpan di dalam repo. Installer diunggah otomatis ke GitHub Releases setiap rilis baru.
 
-`https://cepybung-ai.github.io/toko-hnf/`
+## Fitur utama
 
-- **Chrome Android:** buka alamat aplikasi → menu tiga titik → **Instal aplikasi** atau **Tambahkan ke layar utama**.
-- **Safari iPhone/iPad:** buka alamat aplikasi → tombol **Bagikan** → **Tambahkan ke Layar Utama**.
-- Setelah terpasang, ikon **TokoCetak** muncul di layar utama dan aplikasi bisa dibuka seperti aplikasi biasa, termasuk saat offline setelah pembukaan pertama.
+- **Kasir/POS** — tab Barang ATK & Jasa, filter kategori, tampilan grid/daftar, pencarian, jual per pcs/pack, scan kode barang (kamera atau USB scanner), keranjang, pembayaran, kembalian, struk, dan potongan harga.
+- **Stok barang & restok** — tambah/edit barang, satuan pack & dus, stok minimum, harga modal, harga jual, Barang Masuk (Restok), serta pencatatan pengeluaran belanja stok.
+- **Tarif layanan** — atur tarif fotocopy, cetak dokumen, dan cetak foto.
+- **Pengeluaran & laporan** — catat pengeluaran, lihat laba rugi, riwayat transaksi, unduh CSV, dan cetak laporan.
+- **Pengguna** — akun admin & kasir dengan PIN masing-masing.
+- **Mode Cloud (TokoCetak Cloud)** — sinkron data antar perangkat secara otomatis, tarif berlangganan, dan pembayaran via transfer bank.
+- **Printer struk** — dialog cetak sistem di browser/PC, atau printer thermal langsung lewat Bluetooth/USB OTG di APK Android. Pengaturan printer disimpan per perangkat.
+- **Offline** — data tersimpan lokal, perubahan saat offline masuk antrean dan dikirim otomatis saat online kembali.
+- **Tampilan** — mode terang/gelap, warna aksen, dan layout responsif untuk HP maupun desktop.
+
+## Instal di Android
 
 ### Lewat APK
 
-Pembungkus Android (Capacitor) ada di folder `mobile/` dengan `appId` `com.tokocetak.app` dan nama aplikasi TokoCetak. APK tidak disimpan di repo; file APK dibangun melalui GitHub Actions (artifact `tokocetak-android-debug`) atau secara lokal (lihat bagian **Cara build & rilis**). Pembungkus ini memuat alamat resmi yang sama sehingga data lokal tetap aman. Jangan mengubah alamat web aplikasi karena data lokal pengguna terikat pada alamat/origin tersebut.
+1. Unduh [TokoCetak-v1.4.0-android.apk](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-android.apk).
+2. Buka file APK di HP Android.
+3. Jika diminta, izinkan **Instal aplikasi dari sumber ini** untuk aplikasi File/Chrome yang Anda pakai.
+4. Pilih **Instal**, lalu buka **TokoCetak**.
+5. Saat pertama kali mencetak dengan Bluetooth/USB, izinkan akses **Bluetooth** atau **USB** yang muncul di layar.
 
-## Instal di PC
+APK memuat alamat resmi aplikasi, jadi pastikan HP terhubung internet saat pertama kali membuka agar tampilan terbaru termuat.
 
 ### Lewat browser (PWA)
 
-1. Buka `https://cepybung-ai.github.io/toko-hnf/` di Chrome atau Edge desktop.
+Buka [https://cepybung-ai.github.io/toko-hnf/](https://cepybung-ai.github.io/toko-hnf/) di Chrome Android, lalu:
+
+- menu tiga titik → **Instal aplikasi** / **Tambahkan ke layar utama**.
+
+Atau di Safari iPhone/iPad: tombol **Bagikan** → **Tambahkan ke Layar Utama**.
+
+## Instal di Windows / PC
+
+### Installer atau portable EXE
+
+1. Unduh [installer Windows](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-windows-setup.exe) atau [versi portable](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.0/TokoCetak-v1.4.0-windows-portable.exe).
+2. Jika Windows SmartScreen menampilkan peringatan, pilih **More info → Run anyway** (aplikasi dibuat dari repo resmi TokoCetak).
+3. Jalankan **TokoCetak** dari Start Menu / shortcut desktop, atau langsung dari file portable.
+
+### Lewat browser (PWA)
+
+1. Buka [https://cepybung-ai.github.io/toko-hnf/](https://cepybung-ai.github.io/toko-hnf/) di Chrome atau Edge.
 2. Klik ikon **Instal** di ujung kanan bilah alamat, atau menu browser → **Instal TokoCetak**.
-3. Aplikasi akan muncul sebagai jendela terpisah dan bisa dibuka offline setelah pembukaan pertama.
 
-Di Firefox atau browser lain, aplikasi tetap bisa dipakai lewat tab biasa. Untuk versi desktop, tersedia pembungkus Electron di folder `desktop/` yang menghasilkan installer dan portable EXE Windows (artifact `tokocetak-windows`); file `.exe` tidak disimpan di repo dan dibangun melalui GitHub Actions atau secara lokal (lihat bagian **Cara build & rilis**).
+## Pengaturan printer struk
 
-### Menjalankan lokal di komputer
+Buka **Pengaturan → Printer Struk**. Pengaturan ini berlaku khusus untuk perangkat yang sedang dipakai.
 
-Aplikasi ini murni HTML, CSS, dan JavaScript. Tidak perlu build/kompilasi.
+### Dialog Cetak Sistem (browser, PWA, PC)
 
-```bash
-python3 -m http.server 8777
-```
+Mode bawaan ini membuka dialog cetak bawaan perangkat. Di Windows, instal driver printer thermal dari merek printer Anda terlebih dahulu, lalu pilih printer tersebut di dialog cetak. Ukuran kertas 58 mm atau 80 mm bisa dipilih di pengaturan.
 
-Lalu buka `http://localhost:8777/`.
+### Bluetooth Thermal Langsung (APK Android)
 
-Membuka `index.html` langsung lewat `file://` tetap bisa menjalankan aplikasi, tetapi service worker/PWA dan mode offline tidak aktif.
+Cara pakai:
+
+1. Pasangkan printer thermal dengan HP melalui **Pengaturan Bluetooth Android**.
+2. Di TokoCetak, buka **Pengaturan → Printer Struk**.
+3. Pilih mode **Bluetooth Thermal Langsung (APK Android)**.
+4. Pilih lebar kertas **58 mm** atau **80 mm**, aktifkan **Cetak Otomatis** bila ingin struk langsung tercetak setelah transaksi.
+5. Tekan **Cari Printer Bluetooth**, pilih printer Anda, lalu **Simpan Printer**.
+6. Tekan **Tes Cetak** dan izinkan izin Bluetooth jika diminta.
+
+> Mode Bluetooth langsung hanya berfungsi di APK Android. Di browser/PWA/PC, TokoCetak otomatis memakai dialog cetak sistem.
+
+### USB OTG Thermal Langsung (APK Android)
+
+1. Sambungkan printer thermal ke HP menggunakan kabel USB OTG.
+2. Pilih mode **USB OTG Thermal Langsung (APK Android)**, atur lebar kertas, lalu **Cari Printer USB**.
+3. Pilih printer yang terdeteksi, tekan **Simpan Printer**, lalu **Tes Cetak**.
+4. Saat muncul permintaan izin akses USB, pilih **OK/Allow**.
+
+Jika printer USB tidak terdeteksi, coba cabut-sambungkan kabel, pastikan printer dalam keadaan menyala, dan gunakan kabel OTG yang mendukung data.
+
+### Cetak ulang struk
+
+Buka menu **Laporan → Riwayat Transaksi**, lalu tekan tombol cetak (ikon printer) pada baris transaksi yang diinginkan. Struk memakai data transaksi dan identitas toko saat transaksi dibuat, sehingga tidak berubah walaupun data toko atau sinkronisasi berjalan.
+
+## Mode Cloud & sinkronisasi
+
+Mode cloud bersifat opsional. Buka **Pengaturan → Mode Cloud (TokoCetak)** untuk menghubungkan toko.
+
+- **Daftar / masuk:** daftar akun 3 langkah (Akun → Toko → Keamanan) dengan PIN Admin 3–6 digit (hindari 123/1234) dan PIN Kasir opsional. Perangkat lain cukup masuk dengan email dan kata sandi untuk mengambil data toko.
+- **Sinkron otomatis:** perubahan lokal langsung diantrekan dan diunggah saat internet tersedia; data dari perangkat lain diunduh saat aplikasi dibuka dan secara berkala. Tersedia tombol **Sinkron Sekarang** dan **Cek Status**.
+- **Aman untuk data lama:** masuk ke akun cloud tidak menghapus data lokal. Data digabungkan berdasarkan ID unik; penghapusan memakai penanda hapus (tombstone), dan antrean offline tetap tersimpan.
+- **Struk saat sinkron:** proses sinkron ditunda sementara ketika dialog cetak sedang terbuka, dan data struk tidak diubah oleh sinkronisasi.
+- **Langganan:** paket **Bulanan Rp25.000** (30 hari) atau **Tahunan Rp250.000** (365 hari, hemat Rp50.000). Akun baru mendapat trial 14 hari. Saat langganan habis, aplikasi menjadi baca-saja sampai diperpanjang.
+- **Pembayaran:** transfer ke rekening **bluAccount 003913400778 a.n. CEPI ANANDA** dengan nominal paket ditambah 3 digit kode unik (mis. Rp250.123). Salin nominal/rekening dari modal, kirim bukti via WhatsApp ke admin **087875041643**, lalu tekan **Saya sudah transfer**. Aktivasi paling lama 1×24 jam.
+- **Keamanan:** kata sandi akun cloud tidak disimpan di `localStorage`; token sesi disimpan di perangkat untuk sinkron otomatis. PIN login lokal tetap tersimpan di perangkat agar aplikasi bisa dipakai offline.
+
+### Stok minus, bentrok, dan konflik
+
+- Penjualan saat stok tidak mencukupi tetap disimpan dan stok dapat menjadi minus/oversold.
+- Jika dua perangkat menjual stok terakhir secara bersamaan, transaksi dengan waktu efektif paling awal dianggap menang. Transaksi yang kalah tidak dihapus otomatis, melainkan dicatat di **Pengaturan → Konflik Stok**.
+- Barang dengan kode sama yang diinput manual tetap disimpan (tidak dihapus otomatis oleh sinkron).
+- Admin dapat menyelesaikan konflik dengan **Void** transaksi (stok dikembalikan lewat mutasi kompensasi) atau menambah **Stok kompensasi**.
 
 ## Akun awal
 
@@ -66,56 +126,37 @@ Membuka `index.html` langsung lewat `file://` tetap bisa menjalankan aplikasi, t
 
 PIN dapat diubah melalui menu profil. Pengguna baru dapat ditambahkan oleh admin lewat menu **Kelola Pengguna**. Disarankan mengganti PIN awal setelah instalasi.
 
+## Mode offline & pembaruan aplikasi
+
+- Semua aset (Tailwind, Alpine.js, Chart.js, html5-qrcode, Font Awesome, font) tersimpan lokal di folder `vendor/`, sehingga tidak bergantung CDN.
+- `sw.js` menyimpan file aplikasi ke cache `toko-hnf-*`. Versi baru muncul sebagai banner **Versi baru tersedia**; tekan **Perbarui** untuk memasang versi baru tanpa menghapus data.
+- `version.json` dibandingkan dengan versi aplikasi saat dibuka, saat kembali ke tab, saat internet kembali, dan tiap 30 menit.
+
 ## Penyimpanan data & kompatibilitas
 
-- Secara bawaan semua data disimpan di `localStorage` browser/perangkat dengan kunci `toko_hnf_*` dan aplikasi tetap berjalan penuh tanpa internet. Data baru dikirim ke server bila Anda mengaktifkan **Mode Cloud (TokoCetak)** secara sukarela.
-- **Jangan mengubah alamat web aplikasi, nama kunci penyimpanan `toko_hnf_*`, nama cache `toko-hnf-*`, atau struktur folder.** Data pengguna yang sudah ada bergantung pada origin/alamat web dan kunci tersebut; mengubahnya dapat membuat data lama tidak terbaca.
-- Data toko hanya tersimpan di perangkat masing-masing kecuali Mode Cloud diaktifkan.
+- Data lokal disimpan di `localStorage` dengan kunci `toko_hnf_*`. Jangan menghapus data situs/aplikasi jika tidak ingin kehilangan data lokal yang belum tersinkron.
+- **Jangan mengubah alamat web resmi, `appId` (`com.tokocetak.app`), kunci penyimpanan `toko_hnf_*`, nama cache `toko-hnf-*`, atau struktur folder.** Data pengguna dan pembaruan aplikasi bergantung pada nilai tersebut.
+- Data baru dikirim ke server hanya jika **Mode Cloud** diaktifkan.
 
-## Mode Cloud (TokoCetak Cloud)
+## Menjalankan lokal (untuk pengembangan)
 
-Mode cloud bersifat opsional. Buka **Pengaturan → Mode Cloud (TokoCetak)** untuk menghubungkan toko.
+Aplikasi web murni HTML, CSS, dan JavaScript; `index.html` ada di root repo.
 
-- **Masuk & Daftar:** daftar akun 3 langkah (Akun → Toko → Keamanan) dengan PIN Admin 3–6 digit (hindari 123/1234) dan PIN Kasir opsional. Perangkat baru cukup masuk dengan email dan kata sandi untuk menarik data toko dari cloud.
-- **Sinkronisasi:** perubahan data toko diunggah otomatis dan data dari perangkat lain diunduh otomatis. Tersedia tombol **Sinkron Sekarang** dan **Cek Status** di tab Akun.
-- **Langganan:** paket **Bulanan Rp25.000** (30 hari) atau **Tahunan Rp250.000** (365 hari, hemat Rp50.000). Akun baru mendapat trial 14 hari. Saat langganan habis, aplikasi menjadi baca-saja sampai diperpanjang.
-- **Pembayaran:** transfer ke rekening **bluAccount 003913400778 a.n. CEPI ANANDA** dengan nominal paket ditambah 3 digit kode unik (mis. Rp250.123). Salin nominal/rekening dari modal, kirim bukti via WhatsApp ke admin **087875041643**, lalu tekan **Saya sudah transfer**. Aktivasi paling lama 1×24 jam.
-- **Keamanan:** kata sandi akun cloud tidak disimpan di `localStorage`; token sesi cloud disimpan di perangkat untuk sinkron otomatis. PIN pengguna untuk login lokal tersimpan di penyimpanan perangkat agar aplikasi tetap bisa dipakai offline.
+```bash
+python3 -m http.server 8777
+```
 
-## Mode offline (PWA)
-
-Aplikasi bisa dipasang sebagai aplikasi (PWA) dan dibuka tanpa internet.
-
-- Semua pustaka (Tailwind, Alpine.js, Chart.js, html5-qrcode, Font Awesome, font Plus Jakarta Sans) disimpan di folder `vendor/`. Tidak ada permintaan ke CDN, jadi tidak ada aset yang gagal dimuat saat offline.
-- `sw.js` menyimpan semua file aplikasi ke cache perangkat saat pertama kali dibuka. Setelah itu aplikasi selalu memakai cache versi yang terpasang, baik saat online maupun offline. Versi baru masuk hanya setelah pengguna menekan tombol **Perbarui** (service worker baru mengambil alih dan cache lama dihapus).
-- `manifest.webmanifest` + `icons/` membuat aplikasi bisa dipasang: Chrome/Edge desktop (ikon Instal di ujung alamat), Chrome Android (Instal aplikasi / Tambahkan ke layar utama), Safari iPhone (Tambahkan ke Layar Utama).
-- Pemasangan PWA butuh HTTPS. Di browser, buka lewat `http://localhost` atau HTTPS (misalnya GitHub Pages).
-
-### Pemberitahuan versi baru
-
-- `APP_VERSION` di `script.js` dibandingkan dengan `version.json` (dicek saat dibuka, saat tab aktif lagi, saat internet kembali, dan tiap 30 menit).
-- Bila `version.json` lebih baru, muncul banner **Versi baru tersedia** dengan tombol **Perbarui** dan **Nanti**.
-- **Perbarui** menyimpan data ke `localStorage` dulu, memasang service worker baru (cache versi baru), lalu memuat ulang aplikasi ke versi terbaru. Data tidak dihapus.
-- **Nanti** menyembunyikan banner sampai aplikasi dibuka ulang.
+Lalu buka `http://localhost:8777/`. Membuka `index.html` langsung lewat `file://` tetap bisa, tetapi service worker/PWA dan mode offline tidak aktif.
 
 ## Cara build & rilis
 
-Aplikasi web/PWA ini tidak memiliki proses build: tidak ada `npm install`, bundler, atau langkah kompilasi. Yang di-deploy adalah file statis di root repo, dengan `index.html` tetap di root.
+### Rilis web/PWA
 
-### Rilis ke GitHub Pages
+Naikkan versi di tiga tempat: `version.json`, `APP_VERSION` di `script.js`, dan `SW_VERSION` di `sw.js`. Jika ada aset offline baru, tambahkan ke `PRECACHE_PATHS` di `sw.js`. Commit dan push ke `main` (tanpa menulis ulang riwayat/force push). GitHub Pages menyajikan file dari root repo.
 
-1. Pastikan `index.html`, `script.js`, `style.css`, `sw.js`, `manifest.webmanifest`, `version.json`, folder `icons/`, dan folder `vendor/` berada di root repo sesuai struktur sekarang.
-2. Bila merilis versi baru, naikkan angka versi di tiga tempat:
-   - `version.json`
-   - `APP_VERSION` di `script.js`
-   - `SW_VERSION` di `sw.js`
-3. Bila ada aset baru di `vendor/`, `icons/`, atau file baru yang perlu offline, tambahkan juga ke `PRECACHE_PATHS` di `sw.js`.
-4. Commit dan push ke branch `main` tanpa menulis ulang riwayat git. GitHub Pages akan menyajikan file dari root repo (`.nojekyll` sudah tersedia).
-5. Pengguna akan melihat banner **Versi baru tersedia** saat pengecekan versi berikutnya; data di perangkat tidak hilang.
+### Build Android APK (Capacitor)
 
-### Build APK Android (Capacitor)
-
-Pembungkus Android ada di `mobile/` dan memuat alamat aplikasi resmi yang tidak berubah. Prasyarat: Node.js 24, JDK 21, dan Android SDK (`platform-tools`, `platforms;android-37.0`, `build-tools;37.0.0`).
+Pembungkus ada di `mobile/` dengan plugin native `ThermalPrinterPlugin` (Bluetooth SPP ESC/POS dan USB Host bulk transfer). Prasyarat: Node.js 24, JDK 21, Android SDK (`platform-tools`, `platforms;android-37.0`, `build-tools;37.0.0`).
 
 ```bash
 cd mobile
@@ -125,11 +166,11 @@ cd android
 ./gradlew assembleDebug --no-daemon
 ```
 
-Hasil build: `mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
+Hasil: `mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
 
-### Build aplikasi desktop Windows (Electron)
+### Build aplikasi Windows (Electron)
 
-Pembungkus Electron ada di `desktop/` dan memuat alamat aplikasi resmi yang tidak berubah. Build installer/portable EXE sebaiknya dijalankan di Windows.
+Pembungkus ada di `desktop/`. Build installer/portable sebaiknya di Windows.
 
 ```bash
 cd desktop
@@ -137,30 +178,32 @@ npm ci
 npm run dist
 ```
 
-Hasil build: `desktop/dist/*.exe` (installer NSIS dan versi portable). Untuk menjalankan langsung saat pengembangan: `npm start`.
+Hasil: `desktop/dist/*.exe` (installer NSIS dan portable).
 
-### Build otomatis lewat GitHub Actions
+### Rilis otomatis GitHub Actions
 
-Workflow `.github/workflows/build-apps.yml` membangun APK Android (debug) dan EXE Windows secara otomatis saat ada push ke `main` yang mengubah `mobile/`, `desktop/`, atau file workflow itu sendiri, atau saat dijalankan manual lewat tab **Actions**:
+Workflow `.github/workflows/build-apps.yml` membangun APK Android dan EXE Windows, lalu otomatis membuat/memperbarui GitHub Release sesuai versi di `version.json` (mis. tag `v1.4.0`) dengan aset:
 
-- `tokocetak-android-debug`: artifact berisi `app-debug.apk`.
-- `tokocetak-windows`: artifact berisi installer dan portable `.exe`.
+- `TokoCetak-v1.4.0-android.apk`
+- `TokoCetak-v1.4.0-windows-setup.exe`
+- `TokoCetak-v1.4.0-windows-portable.exe`
 
-Catatan keamanan & kompatibilitas:
+Workflow berjalan saat push ke `main` yang mengubah `mobile/`, `desktop/`, workflow, atau `version.json`, dan bisa dijalankan manual dari tab **Actions**.
 
-- Jangan menyimpan file `.apk`, `.aab`, `.exe`, keystore, atau `.env` di repo ini; semuanya sudah masuk `.gitignore`.
-- Jangan mengubah `appId`/`applicationId` (`com.tokocetak.app`), alamat web resmi, atau kunci penyimpanan `toko_hnf_*` agar data pengguna lama dan pembaruan aplikasi tetap kompatibel.
+Catatan keamanan: jangan menyimpan `.apk`, `.aab`, `.exe`, keystore, atau `.env` di repo (semua sudah masuk `.gitignore`).
+
+## Troubleshooting singkat
+
+- **APK tidak mau mencetak Bluetooth:** pastikan printer sudah dipasangkan di Pengaturan Bluetooth Android, izin Bluetooth diberikan, dan printer tidak sedang terhubung ke HP lain.
+- **Printer USB tidak terdeteksi:** gunakan kabel OTG data, pastikan printer menyala, lalu tekan ulang **Cari Printer USB**.
+- **Struk kosong/terpotong:** coba ganti lebar kertas 58 mm ↔ 80 mm dan pastikan kertas thermal terpasang benar.
+- **Data tidak muncul di perangkat lain:** pastikan kedua perangkat memakai akun cloud toko yang sama, terhubung internet, lalu tekan **Sinkron Sekarang**.
+- **Tampilan belum berubah setelah update:** tekan banner **Perbarui** atau tutup lalu buka ulang aplikasi.
 
 ## Teknologi
 
-- HTML5
-- CSS3 (design system kustom)
-- JavaScript
-- Alpine.js 3.14.9 (lokal di `vendor/`)
-- Chart.js 4.4.1 (lokal di `vendor/`)
-- Tailwind CSS Play CDN (lokal di `vendor/`)
-- Font Awesome 6.5.2 (lokal di `vendor/`)
-- html5-qrcode 2.3.8 (lokal di `vendor/`)
+- HTML5, CSS3, JavaScript
+- Alpine.js 3.14.9, Chart.js 4.4.1, Tailwind CSS, Font Awesome 6.5.2, html5-qrcode 2.3.8 (semua lokal di `vendor/`)
 - Service Worker + Web App Manifest (PWA)
-- Capacitor 9 (pembungkus Android di `mobile/`)
-- Electron + electron-builder (pembungkus desktop Windows di `desktop/`)
+- Capacitor 9 + plugin native Android (Bluetooth Classic SPP & USB Host ESC/POS)
+- Electron + electron-builder (Windows)

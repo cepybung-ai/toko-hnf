@@ -757,7 +757,10 @@
                                             <tr>
                                                 <td>
                                                     <div class="font-bold text-sm text-main" x-text="b.nama"></div>
-                                                    <div class="text-xs text-muted" style="font-family:monospace" x-text="b.kode"></div>
+                                                    <div class="text-xs text-muted" style="font-family:monospace">
+                                                        <span x-text="b.kode"></span>
+                                                        <span class="badge badge-warning" x-show="isKodeGanda(b.kode, b.id)" title="Kode sama dengan barang lain; data tetap disimpan">Kode ganda</span>
+                                                    </div>
                                                 </td>
                                                 <td><span class="badge badge-neutral" x-text="b.rak"></span></td>
                                                 <td>
@@ -786,7 +789,10 @@
                                         <div class="flex items-start justify-between gap-3">
                                             <div class="min-w-0">
                                                 <div class="font-bold text-sm" x-text="b.nama"></div>
-                                                <div class="text-xs text-muted" x-text="b.kode + ' • ' + b.rak"></div>
+                                                <div class="text-xs text-muted">
+                                                    <span x-text="b.kode + ' • ' + b.rak"></span>
+                                                    <span class="badge badge-warning" x-show="isKodeGanda(b.kode, b.id)" title="Kode sama dengan barang lain; data tetap disimpan">Kode ganda</span>
+                                                </div>
                                             </div>
                                             <span class="badge" :class="b.stok <= b.minStok ? 'badge-danger' : 'badge-success'" x-text="b.stok + ' pcs'"></span>
                                         </div>
@@ -1131,12 +1137,17 @@
                                             <th>Laba</th>
                                             <th style="text-align:right">Potongan</th>
                                             <th style="text-align:right">Total</th>
+                                            <th style="text-align:right">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <template x-for="t in laporanTrx" :key="t.id">
                                             <tr>
-                                                <td class="text-xs whitespace-nowrap" x-text="t.waktu"></td>
+                                                <td class="text-xs whitespace-nowrap">
+                                                    <span x-text="t.waktu"></span>
+                                                    <span class="badge badge-danger" x-show="transaksiVoided(t)">VOID</span>
+                                                    <span class="badge badge-warning" x-show="t.konflikStok && !transaksiVoided(t)">Konflik</span>
+                                                </td>
                                                 <td><span class="badge badge-neutral capitalize" x-text="t.kasir"></span></td>
                                                 <td class="text-xs" style="min-width:200px" x-text="t.ringkasan"></td>
                                                 <td class="text-success font-semibold whitespace-nowrap">Rp <span x-text="formatRupiah(t.laba)"></span></td>
@@ -1145,6 +1156,11 @@
                                                     <span class="text-muted" x-show="!(t.diskon > 0)">−</span>
                                                 </td>
                                                 <td style="text-align:right" class="font-bold text-main whitespace-nowrap">Rp <span x-text="formatRupiah(t.total)"></span></td>
+                                                <td style="text-align:right" class="whitespace-nowrap">
+                                                    <button type="button" class="btn btn-sm btn-ghost" @click="cetakStruk(t.id)" title="Cetak ulang struk">
+                                                        <i class="fas fa-print"></i>
+                                                    </button>
+                                                </td>
                                             </tr>
                                         </template>
                                     </tbody>
@@ -1344,6 +1360,86 @@
                                 </div>
                             </div>
 
+                            <!-- Printer Struk -->
+                            <div class="card card-pad animate-in">
+                                <div class="card-head">
+                                    <div>
+                                        <h3 class="card-title"><i class="fas fa-print"></i> Printer Struk</h3>
+                                        <p class="card-sub">Disimpan khusus untuk perangkat ini</p>
+                                    </div>
+                                </div>
+                                <div class="space-y-3">
+                                    <div class="field">
+                                        <label class="label">Mode Cetak</label>
+                                        <select class="select" x-model="printer.mode" @change="printerStatus = ''">
+                                            <option value="system">Dialog Cetak Sistem (PC / PWA / driver printer)</option>
+                                            <option value="bluetooth">Bluetooth Thermal Langsung (APK Android)</option>
+                                            <option value="usb">USB OTG Thermal Langsung (APK Android)</option>
+                                        </select>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div class="field">
+                                            <label class="label">Lebar Kertas</label>
+                                            <select class="select" x-model.number="printer.paperWidth">
+                                                <option :value="58">58 mm (32 kolom)</option>
+                                                <option :value="80">80 mm (48 kolom)</option>
+                                            </select>
+                                        </div>
+                                        <div class="field">
+                                            <label class="label">Cetak Otomatis</label>
+                                            <button type="button" class="switch-btn" @click="printer.autoPrint = !printer.autoPrint" role="switch"
+                                                    :aria-checked="printer.autoPrint ? 'true' : 'false'"
+                                                    :title="printer.autoPrint ? 'Nonaktifkan cetak otomatis' : 'Aktifkan cetak otomatis'">
+                                                <span class="switch-track" :class="{ on: printer.autoPrint }"><span class="switch-knob"></span></span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-2" x-show="printer.mode === 'bluetooth'">
+                                        <button type="button" class="btn btn-ghost btn-sm" @click="printerRefreshDevices()" :disabled="printerBusy">
+                                            <i class="fas fa-magnifying-glass"></i> Cari Printer Bluetooth
+                                        </button>
+                                        <select class="select" x-model="printer.bluetoothAddress">
+                                            <option value="">— Pilih printer Bluetooth —</option>
+                                            <template x-for="d in printerDevices.bluetooth" :key="d.address">
+                                                <option :value="d.address" x-text="d.name + ' (' + d.address + ')'"></option>
+                                            </template>
+                                            <template x-if="printer.bluetoothAddress && !printerDevices.bluetooth.some(d => d.address === printer.bluetoothAddress)">
+                                                <option :value="printer.bluetoothAddress" x-text="(printer.bluetoothName || 'Printer tersimpan') + ' (tersimpan)'"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+
+                                    <div class="space-y-2" x-show="printer.mode === 'usb'">
+                                        <button type="button" class="btn btn-ghost btn-sm" @click="printerRefreshDevices()" :disabled="printerBusy">
+                                            <i class="fas fa-magnifying-glass"></i> Cari Printer USB
+                                        </button>
+                                        <select class="select" x-model="printer.usbDeviceId">
+                                            <option value="">— Pilih printer USB —</option>
+                                            <template x-for="d in printerDevices.usb" :key="d.deviceId">
+                                                <option :value="d.deviceId" x-text="d.name + ' (ID ' + d.deviceId + ')'"></option>
+                                            </template>
+                                            <template x-if="printer.usbDeviceId && !printerDevices.usb.some(d => String(d.deviceId) === String(printer.usbDeviceId))">
+                                                <option :value="printer.usbDeviceId" x-text="(printer.usbName || 'Printer tersimpan') + ' (tersimpan)'"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+
+                                    <div class="flex gap-2 flex-wrap">
+                                        <button type="button" class="btn btn-primary btn-sm" @click="printerSave()">
+                                            <i class="fas fa-floppy-disk"></i> Simpan Printer
+                                        </button>
+                                        <button type="button" class="btn btn-ghost btn-sm" @click="printerTest()" :disabled="printerBusy">
+                                            <i class="fas fa-receipt"></i> Tes Cetak
+                                        </button>
+                                    </div>
+                                    <div class="text-xs text-muted" x-show="printerStatus" x-text="printerStatus"></div>
+                                    <div class="text-xs text-muted" x-show="printer.mode !== 'system'">
+                                        Mode Bluetooth/USB langsung hanya berfungsi di APK Android. Di browser/PWA/PC aplikasi otomatis memakai dialog cetak sistem.
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="space-y-5">
                                 <!-- Fitur Kasir -->
                                 <div class="card card-pad animate-in">
@@ -1443,9 +1539,51 @@
                                     </div>
 
                                     <div class="text-xs text-muted mt-4" style="line-height:1.7">
-                                        <i class="fas fa-shield-halved"></i> Tidak ada data yang dikirim ke server. Semua tersimpan di browser perangkat ini.
+                                        <i class="fas fa-shield-halved"></i> Data selalu tersimpan di perangkat ini. Jika Mode Cloud aktif, perubahan dikirim ke server cloud toko Anda dan digabungkan antar perangkat.
                                     </div>
                                 </div>
+                            </div>
+                        </div>
+
+                        <!-- Konflik Stok (admin) -->
+                        <div class="card card-pad animate-in mt-5" x-show="openKonflikCount > 0">
+                            <div class="card-head" style="flex-wrap:wrap">
+                                <div>
+                                    <h3 class="card-title"><i class="fas fa-triangle-exclamation"></i> Konflik Stok <span class="badge badge-warning" x-text="openKonflikCount"></span></h3>
+                                    <p class="card-sub">Transaksi bentrok atau oversell tidak dihapus otomatis. Selesaikan dengan void transaksi atau stok kompensasi.</p>
+                                </div>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="data">
+                                    <thead>
+                                        <tr>
+                                            <th>Waktu</th>
+                                            <th>Transaksi</th>
+                                            <th>Barang</th>
+                                            <th>Qty</th>
+                                            <th>Alasan</th>
+                                            <th style="text-align:right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="k in openKonflikList" :key="k.id">
+                                            <tr>
+                                                <td class="text-xs whitespace-nowrap" x-text="new Date(k.createdAt).toLocaleString('id-ID')"></td>
+                                                <td class="text-xs">
+                                                    <div x-text="k.trxId"></div>
+                                                    <div class="text-muted" x-show="k.winnerTrxId">Menang: <span x-text="k.winnerTrxId"></span></div>
+                                                </td>
+                                                <td x-text="k.productName || k.productId"></td>
+                                                <td x-text="k.qty"></td>
+                                                <td class="text-xs" x-text="k.reason === 'stok_1_konflik' ? 'Rebutan stok terakhir (timestamp lebih awal menang)' : 'Stok minus / oversell'"></td>
+                                                <td style="text-align:right" class="whitespace-nowrap">
+                                                    <button type="button" class="btn btn-sm btn-danger" @click="voidTransaksi(k.trxId)">Void</button>
+                                                    <button type="button" class="btn btn-sm btn-ghost" @click="kompensasiKonflik(k.id)">Stok +<span x-text="k.qty"></span></button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </section>
@@ -1936,17 +2074,17 @@
          AREA CETAK STRUK THERMAL
          ============================================================ -->
     <div id="printArea">
-        <div class="print-receipt">
+        <div class="print-receipt" :class="{ 'receipt-80': printer.paperWidth === 80 }">
             <div class="receipt-inner">
-                <div class="rc-center rc-store" x-text="storeName"></div>
-                <div class="rc-center rc-small" x-text="storeAddress"></div>
-                <div class="rc-center rc-small" x-text="storePhone"></div>
+                <div class="rc-center rc-store" x-text="receiptStoreName(printTrx)"></div>
+                <div class="rc-center rc-small" x-text="receiptStoreAddress(printTrx)"></div>
+                <div class="rc-center rc-small" x-text="receiptStorePhone(printTrx)"></div>
                 <div class="rc-dash"></div>
-                <div class="rc-line"><span>Tgl</span><span x-text="lastTrx.waktu"></span></div>
-                <div class="rc-line"><span>Kasir</span><span x-text="lastTrx.kasir"></span></div>
-                <div class="rc-line"><span>No</span><span x-text="lastTrx.id"></span></div>
+                <div class="rc-line"><span>Tgl</span><span x-text="printTrx.waktu"></span></div>
+                <div class="rc-line"><span>Kasir</span><span x-text="printTrx.kasir"></span></div>
+                <div class="rc-line"><span>No</span><span x-text="printTrx.id"></span></div>
                 <div class="rc-dash"></div>
-                <template x-for="(item, i) in (lastTrx.items || [])" :key="i">
+                <template x-for="(item, i) in (printTrx.items || [])" :key="i">
                     <div style="margin-bottom:2px">
                         <div x-text="item.nama"></div>
                         <div class="rc-line">
@@ -1956,13 +2094,13 @@
                     </div>
                 </template>
                 <div class="rc-dash"></div>
-                <div class="rc-line" x-show="lastTrx.diskon > 0"><span>SUBTOTAL</span><span>Rp <span x-text="formatRupiah(lastTrx.subtotal)"></span></span></div>
-                <div class="rc-line" x-show="lastTrx.diskon > 0"><span x-text="'POTONGAN' + diskonTrxLabel(lastTrx)"></span><span>− Rp <span x-text="formatRupiah(lastTrx.diskon)"></span></span></div>
-                <div class="rc-line rc-bold"><span>TOTAL</span><span>Rp <span x-text="formatRupiah(lastTrx.total)"></span></span></div>
-                <div class="rc-line"><span>BAYAR</span><span>Rp <span x-text="formatRupiah(lastTrx.bayar)"></span></span></div>
-                <div class="rc-line"><span>KEMBALI</span><span>Rp <span x-text="formatRupiah(lastTrx.kembalian)"></span></span></div>
+                <div class="rc-line" x-show="printTrx.diskon > 0"><span>SUBTOTAL</span><span>Rp <span x-text="formatRupiah(printTrx.subtotal)"></span></span></div>
+                <div class="rc-line" x-show="printTrx.diskon > 0"><span x-text="'POTONGAN' + diskonTrxLabel(printTrx)"></span><span>− Rp <span x-text="formatRupiah(printTrx.diskon)"></span></span></div>
+                <div class="rc-line rc-bold"><span>TOTAL</span><span>Rp <span x-text="formatRupiah(printTrx.total)"></span></span></div>
+                <div class="rc-line"><span>BAYAR</span><span>Rp <span x-text="formatRupiah(printTrx.bayar)"></span></span></div>
+                <div class="rc-line"><span>KEMBALI</span><span>Rp <span x-text="formatRupiah(printTrx.kembalian)"></span></span></div>
                 <div class="rc-dash"></div>
-                <div class="rc-center rc-small" x-text="storeFooter"></div>
+                <div class="rc-center rc-small" x-text="receiptStoreFooter(printTrx)"></div>
                 <div class="rc-center rc-small" style="margin-top:4px">— Terima kasih —</div>
             </div>
         </div>
