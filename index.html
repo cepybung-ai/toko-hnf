@@ -39,6 +39,22 @@
                 document.documentElement.setAttribute('data-accent', a);
             } catch (e) { /* abaikan */ }
         })();
+
+        // Safe area status bar dari APK Android (fallback CSS env() di browser/PWA/APK 1.4.2)
+        window.tokoApplyNativeSafeArea = function () {
+            var root = document.documentElement;
+            var px = 0;
+            try {
+                var bridge = window.TokoNativeSafeArea;
+                if (bridge && typeof bridge.topInset === 'function') {
+                    px = Number(bridge.topInset()) || 0;
+                }
+            } catch (e) { px = 0; }
+            if (px > 0) root.style.setProperty('--native-safe-top', px + 'px');
+            else root.style.removeProperty('--native-safe-top');
+        };
+        window.tokoApplyNativeSafeArea();
+        window.addEventListener('toko-safe-area-changed', window.tokoApplyNativeSafeArea);
     </script>
 </head>
 
@@ -207,8 +223,12 @@
                             <span class="current" x-text="activeNav.label"></span>
                         </div>
 
-                        <!-- Aksi Topbar: Badge Keranjang + Menu Mobile -->
+                        <!-- Aksi Topbar: Status Sinkron + Badge Keranjang + Menu Mobile -->
                         <div class="topbar-actions">
+                            <div class="topbar-sync" :class="'sync-' + syncIndicator.state" :title="syncIndicator.detail" role="status" aria-live="polite">
+                                <i class="fas" :class="syncIndicator.icon"></i>
+                                <span class="topbar-sync-label" x-text="syncIndicator.label"></span>
+                            </div>
                             <div class="topbar-cart-pill" x-show="activeTab === 'pos'" x-transition.opacity>
                                 <i class="fas fa-basket-shopping"></i>
                                 <span><span x-text="cartCount"></span> item<span class="cart-pill-long"> di keranjang</span></span>

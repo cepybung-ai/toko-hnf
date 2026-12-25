@@ -333,6 +333,9 @@ body {
     align-items: center;
     gap: 12px;
     padding: 22px 20px;
+    /* Native (APK baru) menggantikan env(); tidak pernah dijumlah, jadi tidak dobel. */
+    padding-top: calc(22px + env(safe-area-inset-top, 0px));
+    padding-top: calc(22px + var(--native-safe-top, env(safe-area-inset-top, 0px)));
     text-decoration: none;
 }
 .brand-logo {
@@ -1545,6 +1548,10 @@ table.data tbody tr:hover { background: var(--surface-2); }
     position: sticky;
     top: 0;
     z-index: 80;
+    /* Fallback env(safe-area-inset-top) untuk APK 1.4.2, EXE, dan browser.
+       --native-safe-top (jika ada) menggantikan env(), bukan ditambahkan. */
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--native-safe-top, env(safe-area-inset-top, 0px));
 }
 .topbar-inner {
     display: flex;
@@ -1561,6 +1568,8 @@ table.data tbody tr:hover { background: var(--surface-2); }
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    overflow: hidden;
 }
 .breadcrumb-title span.current {
     color: var(--text);
@@ -2187,7 +2196,42 @@ table.data tbody tr:hover { background: var(--surface-2); }
     display: flex;
     align-items: center;
     gap: 10px;
+    flex: none;
 }
+.topbar-sync {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: var(--shadow-sm);
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.topbar-sync i { font-size: 10.5px; }
+.topbar-sync.sync-offline {
+    color: #b45309;
+    background: rgba(245, 158, 11, .12);
+    border-color: rgba(245, 158, 11, .28);
+}
+[data-theme="dark"] .topbar-sync.sync-offline { color: #fbbf24; }
+.topbar-sync.sync-syncing {
+    color: var(--primary);
+    background: var(--primary-soft);
+    border-color: var(--primary-soft);
+}
+.topbar-sync.sync-synced {
+    color: #047857;
+    background: rgba(16, 185, 129, .11);
+    border-color: rgba(16, 185, 129, .25);
+}
+[data-theme="dark"] .topbar-sync.sync-synced { color: #34d399; }
 .topbar-cart-pill {
     display: inline-flex;
     align-items: center;
@@ -2572,7 +2616,9 @@ table.data tbody tr:hover { background: var(--surface-2); }
     }
 }
 @media (max-width: 480px) {
-    .topbar-actions { gap: 7px; }
+    .topbar-actions { gap: 6px; }
+    .topbar-sync { padding: 5px 8px; gap: 4px; font-size: 10px; }
+    .topbar-sync i { font-size: 9.5px; }
     .topbar-cart-pill { padding: 6px 10px; font-size: 11px; gap: 5px; }
     .topbar-cart-pill .cart-pill-long { display: none; }
 }

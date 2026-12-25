@@ -67,11 +67,11 @@ Hasil: `desktop/dist/*.exe` (installer NSIS dan portable).
 
 ### Rilis otomatis GitHub Actions
 
-Workflow `.github/workflows/build-apps.yml` membangun APK Android release yang ditandatangani dan EXE Windows, lalu otomatis membuat/memperbarui GitHub Release sesuai versi di `version.json` (mis. tag `v1.4.2`) dengan aset:
+Workflow `.github/workflows/build-apps.yml` membangun APK Android release yang ditandatangani dan EXE Windows, lalu otomatis membuat/memperbarui GitHub Release sesuai versi di `version.json` (mis. tag `v1.4.3`) dengan aset:
 
-- `TokoCetak-v1.4.2-android.apk`
-- `TokoCetak-v1.4.2-windows-setup.exe`
-- `TokoCetak-v1.4.2-windows-portable.exe`
+- `TokoCetak-v1.4.3-android.apk`
+- `TokoCetak-v1.4.3-windows-setup.exe`
+- `TokoCetak-v1.4.3-windows-portable.exe`
 
 Workflow berjalan saat push ke `main` yang mengubah `mobile/`, `desktop/`, workflow, atau `version.json`, dan bisa dijalankan manual dari tab **Actions**.
 

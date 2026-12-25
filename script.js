@@ -23,7 +23,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.4.3';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 
@@ -162,6 +162,7 @@ function tokoApp() {
         updateInfo: { show: false, version: '', catatan: '' },
         updateBusy: false,
         updateDismissed: false,
+        isOnline: (typeof navigator === 'undefined' || navigator.onLine !== false),
 
         /* ---------- Outbox, tombstone & printer ---------- */
         outbox: [],
@@ -270,10 +271,13 @@ function tokoApp() {
                 if (navigator.onLine) this.cloudSync();
             }
             this.cloudStartAutoSync();
+            this.isOnline = navigator.onLine !== false;
             window.addEventListener('online', () => {
+                this.isOnline = true;
                 if (this.cloudToken() && navigator.onLine) this.cloudSync();
             });
             window.addEventListener('offline', () => {
+                this.isOnline = false;
                 if (this.cloudIsConnected()) this.cloudSetWaitingStatus();
             });
             document.addEventListener('visibilitychange', () => {
@@ -3793,6 +3797,49 @@ function tokoApp() {
 
         cloudIsConnected() {
             return !!(this.cloudStore && this.cloudToken());
+        },
+
+        get syncIndicator() {
+            const online = this.isOnline !== false;
+            const connected = this.cloudIsConnected();
+            const pending = this.outboxCount || 0;
+
+            if (!online || !connected) {
+                let detail = 'Mode offline/lokal. Data tersimpan di perangkat ini.';
+                if (!online) {
+                    detail = pending > 0
+                        ? 'Tidak ada koneksi internet. ' + pending + ' perubahan menunggu diunggah.'
+                        : 'Tidak ada koneksi internet. Data tetap tersimpan di perangkat.';
+                } else if (pending > 0) {
+                    detail = 'Mode offline/lokal. ' + pending + ' perubahan tersimpan di perangkat.';
+                }
+                return {
+                    state: 'offline',
+                    label: (!online && pending > 0) ? 'Offline · ' + pending : 'Offline',
+                    icon: 'fa-wifi',
+                    detail
+                };
+            }
+
+            if (this._cloudSyncing || this.cloudBusy || pending > 0) {
+                return {
+                    state: 'syncing',
+                    label: 'Menyinkronkan',
+                    icon: 'fa-arrows-rotate fa-spin',
+                    detail: pending > 0
+                        ? 'Menyinkronkan ' + pending + ' perubahan dengan cloud...'
+                        : 'Sedang menyinkronkan data dengan cloud...'
+                };
+            }
+
+            return {
+                state: 'synced',
+                label: 'Tersinkron',
+                icon: 'fa-circle-check',
+                detail: this.cloudLastSync
+                    ? 'Data sudah sinkron dengan cloud. Terakhir: ' + this.cloudLastSyncText
+                    : 'Data sudah sinkron dengan cloud.'
+            };
         },
 
         get cloudSubscription() {

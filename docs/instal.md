@@ -4,7 +4,7 @@
 
 ### Lewat APK
 
-1. Unduh [TokoCetak-v1.4.2-android.apk](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.2/TokoCetak-v1.4.2-android.apk).
+1. Unduh [TokoCetak-v1.4.3-android.apk](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.3/TokoCetak-v1.4.3-android.apk).
 2. Buka file APK di HP Android.
 3. Jika diminta, izinkan **Instal aplikasi dari sumber ini** untuk aplikasi File/Chrome yang Anda pakai.
 4. Pilih **Instal**, lalu buka **TokoCetak**.
@@ -24,7 +24,7 @@ Atau di Safari iPhone/iPad: tombol **Bagikan** → **Tambahkan ke Layar Utama**.
 
 ### Installer atau portable EXE
 
-1. Unduh [installer Windows](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.2/TokoCetak-v1.4.2-windows-setup.exe) atau [versi portable](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.2/TokoCetak-v1.4.2-windows-portable.exe).
+1. Unduh [installer Windows](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.3/TokoCetak-v1.4.3-windows-setup.exe) atau [versi portable](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.3/TokoCetak-v1.4.3-windows-portable.exe).
 2. Jika Windows SmartScreen menampilkan peringatan, pilih **More info → Run anyway** (aplikasi dibuat dari repo resmi TokoCetak).
 3. Jalankan **TokoCetak** dari Start Menu / shortcut desktop, atau langsung dari file portable.
 

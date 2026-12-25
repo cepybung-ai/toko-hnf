@@ -1,6 +1,6 @@
 {
-  "version": "1.4.2",
+  "version": "1.4.3",
   "tanggal": "2026-12-25",
-  "catatan": "Rilis jangka panjang dengan tanda tangan resmi (release keystore), ikon launcher Android baru, dan pembaruan dokumentasi. Pengguna versi lama: sinkron ke cloud dulu, lalu hapus dan pasang ulang aplikasi.",
-  "notes": "APK rilis memakai release keystore resmi. Sebelum memasang APK baru, pengguna versi lama wajib sinkron ke cloud terlebih dahulu, lalu hapus aplikasi lama dan pasang ulang. Setelah itu update berikutnya bisa mulus tanpa uninstall."
+  "catatan": "Header tidak lagi tertimpa status bar Android dan menampilkan indikator sinkron (Offline, Menyinkronkan, Tersinkron). Safe area bekerja di APK, EXE, dan browser.",
+  "notes": "Update dari 1.4.2 bisa langsung dipasang. Pengguna versi lama tetap disarankan sinkron ke cloud terlebih dahulu sebelum memperbarui aplikasi."
 }

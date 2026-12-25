@@ -2,12 +2,12 @@
 
 Aplikasi kasir untuk toko fotocopy, cetak foto, dan ATK. Bisa dipakai tanpa internet.
 
-## Unduh (versi 1.4.2)
+## Unduh (versi 1.4.3)
 
 | Perangkat | Tautan |
 |---|---|
-| Android | [APK](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.2/TokoCetak-v1.4.2-android.apk) |
-| Windows | [Installer](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.2/TokoCetak-v1.4.2-windows-setup.exe) · [Portable](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.2/TokoCetak-v1.4.2-windows-portable.exe) |
+| Android | [APK](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.3/TokoCetak-v1.4.3-android.apk) |
+| Windows | [Installer](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.3/TokoCetak-v1.4.3-windows-setup.exe) · [Portable](https://github.com/cepybung-ai/toko-hnf/releases/download/v1.4.3/TokoCetak-v1.4.3-windows-portable.exe) |
 | Browser | [Buka aplikasi](https://cepybung-ai.github.io/toko-hnf/) |
 
 PIN awal Admin dan Kasir: **123**. Segera ganti setelah masuk.
