@@ -45,13 +45,53 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build APK
-        run: cd android && ./gradlew assembleDebug --no-daemon
+      - name: Decode release keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          KEYSTORE_PATH="$RUNNER_TEMP/tokocetak-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          ls -l "$KEYSTORE_PATH"
+
+      - name: Build release APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_FILE"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          cd android && ./gradlew assembleRelease --no-daemon
+
+      - name: Verify release APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n1)
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
+      - name: Remove release keystore
+        if: always()
+        shell: bash
+        run: rm -f "${ANDROID_KEYSTORE_FILE:-$RUNNER_TEMP/tokocetak-release.p12}"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: tokocetak-android-debug
-          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: tokocetak-android-release
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
 
   windows:
     name: Windows EXE
@@ -90,7 +130,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: tokocetak-android-debug
+          name: tokocetak-android-release
           path: release-input/android
 
       - uses: actions/download-artifact@v4
@@ -104,7 +144,7 @@ jobs:
           set -euo pipefail
           VERSION=$(node -p "require('./version.json').version")
           mkdir -p release-assets
-          cp release-input/android/app-debug.apk "release-assets/TokoCetak-v${VERSION}-android.apk"
+          cp release-input/android/app-release.apk "release-assets/TokoCetak-v${VERSION}-android.apk"
           SETUP=$(find release-input/windows -maxdepth 1 -type f -iname '*setup*.exe' | head -n1)
           PORTABLE=$(find release-input/windows -maxdepth 1 -type f -iname '*.exe' ! -iname '*setup*' | head -n1)
           test -n "$SETUP"

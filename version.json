@@ -1,6 +1,6 @@
 {
-  "version": "1.4.1",
+  "version": "1.4.2",
   "tanggal": "2026-12-25",
-  "catatan": "Peringatan printer belum terhubung saat cetak, pengecekan printer Bluetooth/USB di APK Android, dan pengecekan printer terpasang di aplikasi Windows.",
-  "notes": "Jika printer belum dipilih, belum terpasang, Bluetooth nonaktif, atau gagal terhubung, TokoCetak menampilkan dialog peringatan dan mengarahkan ke Pengaturan Printer Struk."
+  "catatan": "Rilis jangka panjang dengan tanda tangan resmi (release keystore), ikon launcher Android baru, dan pembaruan dokumentasi. Pengguna versi lama: sinkron ke cloud dulu, lalu hapus dan pasang ulang aplikasi.",
+  "notes": "APK rilis memakai release keystore resmi. Sebelum memasang APK baru, pengguna versi lama wajib sinkron ke cloud terlebih dahulu, lalu hapus aplikasi lama dan pasang ulang. Setelah itu update berikutnya bisa mulus tanpa uninstall."
 }

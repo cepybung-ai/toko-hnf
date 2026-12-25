@@ -23,7 +23,7 @@ const HNF = {
 };
 
 /* Versi aplikasi ini. Harus sama dengan version.json dan SW_VERSION di sw.js */
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.4.2';
 
 const KATEGORI_EXP = ['Operasional', 'Belanja Stok', 'Gaji', 'Listrik & Air', 'Lainnya'];
 

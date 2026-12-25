@@ -1,6 +1,6 @@
 {
   "name": "tokocetak-desktop",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "TokoCetak desktop wrapper",
   "main": "main.js",
   "private": true,
